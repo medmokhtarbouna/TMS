@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="ltr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,7 +15,7 @@
     .tabs{display:flex;gap:8px;margin:8px 0 16px;flex-wrap:wrap}
     .tab{background:#0f162b;border:1px solid var(--border);color:var(--ink);padding:6px 10px;border-radius:10px;cursor:pointer}
     .tab.active{outline:2px solid #385a9f}
-    .mermaid{background:#0f162b;border-radius:12px;padding:8px;overflow:auto}
+    .mermaid{background:#0f162b;border-radius:12px;padding:8px;overflow:auto;font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;}
     .note{opacity:.9}
     a{color:var(--muted)}
   </style>
@@ -25,6 +25,7 @@
     <div class="toolbar">
       <button onclick="toggleTheme()">Toggle Theme</button>
       <button onclick="location.reload()">Reload</button>
+      <button onclick="downloadActiveSVG()">Download SVG</button>
     </div>
     <h1>TMS Architecture</h1>
     <p class="note">This page renders Mermaid diagrams (from a CDN). Pick a tab below.</p>
@@ -33,6 +34,7 @@
       <div class="tab" data-target="cnt">Containers/Services</div>
       <div class="tab" data-target="seq1">Sequence A: Order → Plan → Execute → POD</div>
       <div class="tab" data-target="seq2">Sequence B: Driver GPS Ingest</div>
+      <div class="tab" data-target="state">State Machine — Shipment</div>
     </div>
   </header>
 
@@ -42,25 +44,25 @@
       <h2>1) Context Diagram</h2>
       <pre class="mermaid" data-rendered="0">
 flowchart LR
-  CUST([Customer Portal / ERP]) -->|REST| GW[API Gateway]
-  CARR([Carrier TMS]) -->|REST| GW
-  DRV([Driver App]) -->|REST| GW
-  MAPS([Maps Provider]) -.-> GW
-  PAY([Accounting / ERP]) -->|Batch/ETL| REP[Reporting / BI]
-
+  CUST[Customer Portal / ERP] -->|REST| GW[API Gateway]
+  DRV[Driver App] -->|REST| GW
+  MAPS[Maps Provider] -.-> GW
   GW -->|OIDC/JWT| IDP[Identity & Access]
   GW -->|Webhooks| INT[Integration Hub]
-  INT -->|EDI/HTTPS| CARR
   INT -->|Webhooks| CUST
-  GW -->|SQL/ETL| REP
-      </pre>
+  INT -->|EDI / HTTPS| CARR[Carrier TMS]
+  PAY[Accounting / ERP] -->|Batch ETL| REP[Reporting / BI]
+  GW -->|SQL ETL| REP
+
+
+</pre>
     </section>
 
     <!-- Containers -->
     <section id="cnt" style="display:none">
       <h2>2) Containers / Services</h2>
       <pre class="mermaid" data-rendered="0">
-        flowchart TB
+flowchart TB
   %% === Subgraphs ===
   subgraph Edge["Edge Services (scale independently)"]
     TRK[[Tracking Ingest]]
@@ -94,9 +96,9 @@ flowchart LR
   PRC -- "distance/time" --> GEO
   ORD -- "geocode/ETA" --> GEO
   EXE -- "ETA/route" --> GEO
-  DOCS -- "upload" --> OBJ
+  DOCS -- "upload file" --> OBJ
 
-  %% === Core -> data ===
+  %% === Core -> data (R/W) ===
   ID --> DB
   PART --> DB
   GEO --> DB
@@ -107,8 +109,7 @@ flowchart LR
   INTG --> DB
   DOCS --> DB
   EXE --> CCH
-  ID --> CCH
-  WH --> CCH
+  ID  --> CCH
 
   %% === Edge -> data ===
   TRK --> TS
@@ -118,13 +119,13 @@ flowchart LR
   PRC -. "quote.created" .-> MB
   EXE -. "shipment.status_changed" .-> MB
   DOCS -. "doc.created" .-> MB
-  TRK -. "location.update/stop.arrival" .-> MB
+  TRK -. "location.update / stop.arrival" .-> MB
   BIL -. "invoice.issued" .-> MB
   OPT -. "plan.built" .-> MB
 
-  MB -.-> WH
-  MB -.-> INTG
-  MB -.-> SR
+  MB -. "dispatch notifications" .-> WH
+  MB -. "partner integrations" .-> INTG
+  MB -. "analytics ingest" .-> SR
   MB -. "tracking events" .-> EXE
 
   %% === Optimizer loop ===
@@ -132,11 +133,7 @@ flowchart LR
   EXE -. "replan request" .-> OPT
   OPT -- "write route plan" --> EXE
 
-  %% === Legend ===
-  classDef solidLink stroke-width:2,color:#fff
-  classDef dottedLink stroke-dasharray: 3 3,color:#aaa
-
-      </pre>
+</pre>
     </section>
 
     <!-- Sequence A -->
@@ -144,24 +141,35 @@ flowchart LR
       <h2>3) Sequence A — Order → Plan → Execute → POD</h2>
       <pre class="mermaid" data-rendered="0">
 sequenceDiagram
+  autonumber
   participant Client
   participant Orders
   participant Pricing
   participant Optimizer
   participant Execution
   participant Docs
-  Client->>Orders: POST /orders
+  participant Billing
+
+  Client->>Orders: POST /orders (Idempotency-Key?)
   Orders->>Pricing: calcQuote(order)
   Pricing-->>Orders: Quote(total, breakdown)
-  Orders-->>Client: 201 OrderCreated (event emitted)
-  Orders-->>Optimizer: Event ReadyToPlan
-  Optimizer->>Execution: POST /dispatch/assign (route_plans)
-  Execution-->>Client: Shipments (PLANNED/ASSIGNED)
+  Orders-->>Client: 201 OrderCreated (status=CREATED)
+  Orders-->>Optimizer: Event ready_to_plan(order_id)
+
+  alt Optimizer builds plan
+    Optimizer->>Execution: POST /dispatch/assign (route_plan)
+    Execution-->>Client: Shipments [PLANNED→ASSIGNED]
+  else No feasible plan
+    Optimizer-->>Orders: Event planning_failed(reason)
+    Orders-->>Client: 409/422 (cannot plan)
+  end
+
   Client->>Execution: POST /shipments/{id}/status DELIVERED
-  Client->>Docs: POST /docs (POD)
-  Docs-->>Execution: Event PodCaptured
-  Execution-->>Billing: Event ReadyForBilling
-      </pre>
+  Client->>Docs: POST /docs (POD metadata)
+  Docs-->>Execution: Event pod.captured(doc_id, shipment_id)
+  Execution-->>Billing: Event ready_for_billing(shipment_id)
+  Billing-->>Client: Invoice issued (optional)
+</pre>
     </section>
 
     <!-- Sequence B -->
@@ -169,28 +177,56 @@ sequenceDiagram
       <h2>4) Sequence B — Driver GPS Ingest</h2>
       <pre class="mermaid" data-rendered="0">
 sequenceDiagram
+  autonumber
   participant DriverApp
   participant TrackingIngest
   participant TimeSeriesDB
+  participant EventBus
   participant Execution
-  DriverApp->>TrackingIngest: POST /tracking/events (batch)
-  TrackingIngest->>TimeSeriesDB: upsert events
-  TrackingIngest-->>Execution: Event TrackingEventIngested
-  Execution->>DriverApp: Updated ETA / next stop (optional)
-      </pre>
+
+  DriverApp->>TrackingIngest: POST /tracking/events (batch, idempotency token)
+  TrackingIngest->>TrackingIngest: dedupe & validate (schema / ts order)
+  TrackingIngest->>TimeSeriesDB: append (upsert on key: shipment_id, ts)
+  TrackingIngest-->>EventBus: emit location.update / stop.arrival
+  EventBus-->>Execution: tracking events (partitioned by shipment)
+  Execution->>DriverApp: (optional) ETA / next stop
+</pre>
+    </section>
+
+    <!-- State Machine -->
+    <section id="state" style="display:none">
+      <h2>5) State Machine — Shipment Lifecycle</h2>
+      <pre class="mermaid" data-rendered="0">
+stateDiagram-v2
+  [*] --> PLANNED
+  PLANNED --> ASSIGNED: dispatch_assign
+  ASSIGNED --> IN_TRANSIT: driver_start
+  IN_TRANSIT --> DELIVERED: complete_dropoff
+  DELIVERED --> CLOSED: pod_captured_and_billing_ok
+  IN_TRANSIT --> EXCEPTION: incident
+  PLANNED --> CANCELED: cancel
+  ASSIGNED --> CANCELED: cancel
+  note right of DELIVERED : POD is required before CLOSE
+
+
+</pre>
     </section>
   </main>
 
   <script>
-    // theme toggle (persists)
+    // Respect system theme on first load
+    if(!localStorage.getItem('mermaidTheme')){
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      localStorage.setItem('mermaidTheme', prefersDark ? 'dark' : 'light');
+    }
     window.mermaidTheme = localStorage.getItem('mermaidTheme') || 'dark';
+
     function toggleTheme(){
       window.mermaidTheme = (window.mermaidTheme==='dark'?'light':'dark');
       localStorage.setItem('mermaidTheme', window.mermaidTheme);
       location.reload();
     }
 
-    // Tab switcher + lazy Mermaid rendering
     function showTab(id){
       document.querySelectorAll('main section').forEach(s=>s.style.display='none');
       const sec = document.getElementById(id);
@@ -201,7 +237,7 @@ sequenceDiagram
     async function renderSection(id){
       const blocks = Array.from(document.querySelectorAll('#'+id+' .mermaid'));
       for(const el of blocks){
-        if(el.getAttribute('data-rendered')==='1') continue; // already rendered
+        if(el.getAttribute('data-rendered')==='1') continue;
         try{
           await window.mermaid.run({ nodes: [el] });
           el.setAttribute('data-rendered','1');
@@ -215,13 +251,36 @@ sequenceDiagram
       el.classList.add('active');
       showTab(el.getAttribute('data-target'));
     });
+
+    // keyboard access
+    window.addEventListener('DOMContentLoaded', ()=>{
+      document.querySelectorAll('.tab').forEach(tab=>{
+        tab.tabIndex = 0;
+        tab.addEventListener('keydown', e=>{
+          if(e.key==='Enter' || e.key===' '){ tab.click(); }
+        });
+      });
+    });
+
+    // Download current diagram as SVG
+    function downloadActiveSVG(){
+      const secId = document.querySelector('.tab.active')?.dataset.target;
+      const svg = document.querySelector(`#${secId} svg`);
+      if(!svg){ alert('Render the diagram first.'); return; }
+      const blob = new Blob([svg.outerHTML], {type:'image/svg+xml;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement('a'), { href:url, download:`${secId}.svg` });
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+    window.downloadActiveSVG = downloadActiveSVG;
   </script>
 
   <script type="module">
     import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
     mermaid.initialize({ startOnLoad: false, theme: window.mermaidTheme });
     window.mermaid = mermaid;
-    // Render only the first (visible) section initially
+    // Render first (visible) section
     renderSection('ctx');
   </script>
 </body>
