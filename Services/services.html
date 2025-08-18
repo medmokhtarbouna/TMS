@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TMS — Architecture (All Diagrams)</title>
+  <style>
+    :root{--bg:#0b1020;--card:#10172a;--ink:#e8eefc;--muted:#9ad1ff;--border:#1f2a44;}
+    body{font-family:system-ui,'Segoe UI',Tahoma,Arial,'Noto Sans',sans-serif;margin:24px;background:var(--bg);color:var(--ink);}
+    h1,h2{margin:8px 0 12px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin:16px 0;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    button{background:#1a2b4a;color:var(--ink);border:1px solid #2a3f66;padding:8px 12px;border-radius:10px;cursor:pointer}
+    button:hover{background:#22375b}
+    .tabs{display:flex;gap:8px;margin:8px 0 16px;flex-wrap:wrap}
+    .tab{background:#0f162b;border:1px solid var(--border);color:var(--ink);padding:6px 10px;border-radius:10px;cursor:pointer}
+    .tab.active{outline:2px solid #385a9f}
+    .mermaid{background:#0f162b;border-radius:12px;padding:8px;overflow:auto}
+    .note{opacity:.9}
+    a{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header class="card">
+    <div class="toolbar">
+      <button onclick="toggleTheme()">Toggle Theme</button>
+      <button onclick="location.reload()">Reload</button>
+    </div>
+    <h1>TMS Architecture</h1>
+    <p class="note">This page renders Mermaid diagrams (from a CDN). Pick a tab below.</p>
+    <div class="tabs" id="tabs">
+      <div class="tab active" data-target="ctx">Context Diagram</div>
+      <div class="tab" data-target="cnt">Containers/Services</div>
+      <div class="tab" data-target="seq1">Sequence A: Order → Plan → Execute → POD</div>
+      <div class="tab" data-target="seq2">Sequence B: Driver GPS Ingest</div>
+    </div>
+  </header>
+
+  <main class="card">
+    <!-- Context -->
+    <section id="ctx">
+      <h2>1) Context Diagram</h2>
+      <pre class="mermaid" data-rendered="0">
+flowchart LR
+  CUST([Customer Portal / ERP]) -->|REST| GW[API Gateway]
+  CARR([Carrier TMS]) -->|REST| GW
+  DRV([Driver App]) -->|REST| GW
+  MAPS([Maps Provider]) -.-> GW
+  PAY([Accounting / ERP]) -->|Batch/ETL| REP[Reporting / BI]
+
+  GW -->|OIDC/JWT| IDP[Identity & Access]
+  GW -->|Webhooks| INT[Integration Hub]
+  INT -->|EDI/HTTPS| CARR
+  INT -->|Webhooks| CUST
+  GW -->|SQL/ETL| REP
+      </pre>
+    </section>
+
+    <!-- Containers -->
+    <section id="cnt" style="display:none">
+      <h2>2) Containers / Services</h2>
+      <pre class="mermaid" data-rendered="0">
+        flowchart TB
+  %% === Subgraphs ===
+  subgraph Edge["Edge Services (scale independently)"]
+    TRK[[Tracking Ingest]]
+    OPT[[Planning Optimizer]]
+    WH[[Webhook Dispatcher]]
+    DOCS[[Docs Service]]
+  end
+
+  subgraph Core["Core TMS"]
+    ID[Identity]
+    PART[Parties]
+    GEO[Geo]
+    ORD[Orders]
+    EXE[Execution]
+    PRC[Pricing]
+    BIL[Billing]
+    INTG[Integration]
+  end
+
+  subgraph DataStores["Data Stores"]
+    DB[(Postgres)]
+    TS[(Time-series)]
+    OBJ[(Object Storage)]
+    CCH[(Redis)]
+    MB[(Event Bus)]
+    SR[(Search / OLAP)]
+  end
+
+  %% === Sync calls (solid) ===
+  ORD -- "price request" --> PRC
+  PRC -- "distance/time" --> GEO
+  ORD -- "geocode/ETA" --> GEO
+  EXE -- "ETA/route" --> GEO
+  DOCS -- "upload" --> OBJ
+
+  %% === Core -> data ===
+  ID --> DB
+  PART --> DB
+  GEO --> DB
+  ORD --> DB
+  EXE --> DB
+  PRC --> DB
+  BIL --> DB
+  INTG --> DB
+  DOCS --> DB
+  EXE --> CCH
+  ID --> CCH
+  WH --> CCH
+
+  %% === Edge -> data ===
+  TRK --> TS
+
+  %% === Events (dotted) ===
+  ORD -. "order.created/updated" .-> MB
+  PRC -. "quote.created" .-> MB
+  EXE -. "shipment.status_changed" .-> MB
+  DOCS -. "doc.created" .-> MB
+  TRK -. "location.update/stop.arrival" .-> MB
+  BIL -. "invoice.issued" .-> MB
+  OPT -. "plan.built" .-> MB
+
+  MB -.-> WH
+  MB -.-> INTG
+  MB -.-> SR
+  MB -. "tracking events" .-> EXE
+
+  %% === Optimizer loop ===
+  ORD -. "ready_to_plan" .-> OPT
+  EXE -. "replan request" .-> OPT
+  OPT -- "write route plan" --> EXE
+
+  %% === Legend ===
+  classDef solidLink stroke-width:2,color:#fff
+  classDef dottedLink stroke-dasharray: 3 3,color:#aaa
+
+      </pre>
+    </section>
+
+    <!-- Sequence A -->
+    <section id="seq1" style="display:none">
+      <h2>3) Sequence A — Order → Plan → Execute → POD</h2>
+      <pre class="mermaid" data-rendered="0">
+sequenceDiagram
+  participant Client
+  participant Orders
+  participant Pricing
+  participant Optimizer
+  participant Execution
+  participant Docs
+  Client->>Orders: POST /orders
+  Orders->>Pricing: calcQuote(order)
+  Pricing-->>Orders: Quote(total, breakdown)
+  Orders-->>Client: 201 OrderCreated (event emitted)
+  Orders-->>Optimizer: Event ReadyToPlan
+  Optimizer->>Execution: POST /dispatch/assign (route_plans)
+  Execution-->>Client: Shipments (PLANNED/ASSIGNED)
+  Client->>Execution: POST /shipments/{id}/status DELIVERED
+  Client->>Docs: POST /docs (POD)
+  Docs-->>Execution: Event PodCaptured
+  Execution-->>Billing: Event ReadyForBilling
+      </pre>
+    </section>
+
+    <!-- Sequence B -->
+    <section id="seq2" style="display:none">
+      <h2>4) Sequence B — Driver GPS Ingest</h2>
+      <pre class="mermaid" data-rendered="0">
+sequenceDiagram
+  participant DriverApp
+  participant TrackingIngest
+  participant TimeSeriesDB
+  participant Execution
+  DriverApp->>TrackingIngest: POST /tracking/events (batch)
+  TrackingIngest->>TimeSeriesDB: upsert events
+  TrackingIngest-->>Execution: Event TrackingEventIngested
+  Execution->>DriverApp: Updated ETA / next stop (optional)
+      </pre>
+    </section>
+  </main>
+
+  <script>
+    // theme toggle (persists)
+    window.mermaidTheme = localStorage.getItem('mermaidTheme') || 'dark';
+    function toggleTheme(){
+      window.mermaidTheme = (window.mermaidTheme==='dark'?'light':'dark');
+      localStorage.setItem('mermaidTheme', window.mermaidTheme);
+      location.reload();
+    }
+
+    // Tab switcher + lazy Mermaid rendering
+    function showTab(id){
+      document.querySelectorAll('main section').forEach(s=>s.style.display='none');
+      const sec = document.getElementById(id);
+      sec.style.display = 'block';
+      renderSection(id);
+    }
+
+    async function renderSection(id){
+      const blocks = Array.from(document.querySelectorAll('#'+id+' .mermaid'));
+      for(const el of blocks){
+        if(el.getAttribute('data-rendered')==='1') continue; // already rendered
+        try{
+          await window.mermaid.run({ nodes: [el] });
+          el.setAttribute('data-rendered','1');
+        }catch(err){ console.error('Mermaid render error:', err); }
+      }
+    }
+
+    document.addEventListener('click', (e)=>{
+      const el = e.target.closest('.tab'); if(!el) return;
+      document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+      el.classList.add('active');
+      showTab(el.getAttribute('data-target'));
+    });
+  </script>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: false, theme: window.mermaidTheme });
+    window.mermaid = mermaid;
+    // Render only the first (visible) section initially
+    renderSection('ctx');
+  </script>
+</body>
+</html>

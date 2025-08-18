@@ -1,0 +1,424 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>TMS Domain Model — ER Diagram</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Mermaid CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: 'loose',
+      theme: 'default'
+    });
+  </script>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", Arial, sans-serif; }
+    header { padding: 12px 16px; background:#0f172a; color:#fff; }
+    .wrap { padding: 12px; }
+    .mermaid { 
+      overflow: auto; 
+      white-space: pre; 
+      border: 1px solid #e5e7eb; 
+      border-radius: 10px; 
+      padding: 12px; 
+      background: #fff; 
+    }
+    .hint { font-size: 13px; color:#475569; margin:8px 0 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>TMS Domain Model — ER Diagram</strong>
+  </header>
+  <div class="wrap">
+    <div class="hint">
+
+    </div>
+    <div class="mermaid">
+erDiagram
+  COMPANY {
+    uuid id PK
+    string name
+    string legal_info
+    json   settings_json
+  }
+
+  BRANCH {
+    uuid id PK
+    uuid company_id FK
+    string name
+    string timezone
+    string address
+  }
+
+  USER {
+    uuid id PK
+    uuid company_id FK
+    string email
+    string role
+    string locale
+    bool   mfa_enabled
+  }
+
+  PARTY {
+    uuid id PK
+    uuid company_id FK
+    string name
+    json   contacts
+    string tax_id
+    string billing_terms
+  }
+
+  CUSTOMER {
+    uuid party_id PK,FK
+    string sla_profile
+    string account_manager
+  }
+
+  CARRIER {
+    uuid party_id PK,FK
+    string scac_code
+    string insurance
+    int    rating
+  }
+
+  CONTRACT {
+    uuid id PK
+    uuid party_id FK
+    uuid rate_card_id FK
+    date  effective_from
+    date  effective_to
+    string terms
+  }
+
+  RATECARD {
+    uuid id PK
+    uuid company_id FK
+    string name
+    string currency
+    string scope
+    date   effective_from
+    date   effective_to
+  }
+
+  RATERULE {
+    uuid id PK
+    uuid rate_card_id FK
+    json condition_json
+    json calc
+  }
+
+  ZONE {
+    uuid id PK
+    uuid company_id FK
+    string name
+    geometry polygon
+  }
+
+  LOCATION {
+    uuid id PK
+    uuid company_id FK
+    uuid zone_id FK
+    string name
+    string address
+    point  geom
+    float  accuracy_m
+    string type
+  }
+
+  GEOFENCE {
+    uuid id PK
+    uuid location_id FK
+    float radius_m
+    geometry polygon
+  }
+
+  VEHICLE {
+    uuid id PK
+    uuid carrier_id FK
+    string plate
+    string type
+    float  capacity_weight_kg
+    float  capacity_volume_m3
+    json   skills
+    point  current_location
+  }
+
+  DRIVER {
+    uuid id PK
+    uuid carrier_id FK
+    uuid user_id FK
+    string license_no
+    json   skills
+    string phone
+  }
+
+  ASSIGNMENT {
+    uuid id PK
+    uuid driver_id FK
+    uuid vehicle_id FK
+    timestamptz shift_start
+    timestamptz shift_end
+  }
+
+  ORDER {
+    uuid id PK
+    uuid company_id FK
+    uuid customer_id FK
+    uuid pickup_location_id FK
+    uuid dropoff_location_id FK
+    json  references
+    timestamptz tw_start
+    timestamptz tw_end
+    float weight_kg
+    float volume_m3
+    int   pallets
+    bool  hazmat
+    string status
+    string notes
+  }
+
+  ORDERLINE {
+    uuid id PK
+    uuid order_id FK
+    string sku
+    float  qty
+    float  weight
+    float  volume
+  }
+
+  SHIPMENT {
+    uuid id PK
+    uuid company_id FK
+    uuid order_id FK
+    uuid carrier_id FK
+    uuid vehicle_id FK
+    string code
+    string status
+    timestamptz planned_start
+    timestamptz planned_end
+    numeric cost_estimate
+    float   distance_km
+    int     duration_min
+    timestamptz created_at
+  }
+
+  STOP {
+    uuid id PK
+    uuid shipment_id FK
+    int  seq
+    string type
+    uuid location_id FK
+    timestamptz tw_start
+    timestamptz tw_end
+    int  service_min
+    timestamptz eta
+    timestamptz ata
+    string status
+  }
+
+  ROUTEPLAN {
+    uuid id PK
+    uuid company_id FK
+    uuid driver_id FK
+    uuid vehicle_id FK
+    date service_date
+    json tasks_json
+    float metrics_distance_km
+    int   metrics_duration_min
+    numeric metrics_cost
+  }
+
+  ROUTETASK {
+    uuid id PK
+    uuid route_plan_id FK
+    uuid stop_id FK
+    int  seq
+    string instruction
+    timestamptz eta
+  }
+
+  TRACKINGEVENT {
+    uuid id PK
+    uuid shipment_id FK
+    uuid driver_id FK
+    uuid vehicle_id FK
+    timestamptz ts
+    point position
+    float speed_kph
+    int   heading
+    string event
+    string source
+    float accuracy_m
+    float battery
+    json  meta
+  }
+
+  EXCEPTION {
+    uuid id PK
+    uuid shipment_id FK
+    string type
+    string severity
+    timestamptz raised_at
+    timestamptz resolved_at
+    uuid  assignee_id
+    string status
+    string notes
+  }
+
+  DOCUMENT {
+    uuid id PK
+    uuid company_id FK
+    string owner_type
+    uuid   owner_id
+    string doc_type
+    string mime
+    int    size
+    string storage_url
+    string checksum
+    uuid   created_by
+    timestamptz created_at
+  }
+
+  PRICINGRESULT {
+    uuid id PK
+    uuid shipment_id FK
+    string currency
+    numeric total
+    json breakdown
+  }
+
+  INVOICE {
+    uuid id PK
+    uuid party_id FK
+    date period_from
+    date period_to
+    string currency
+    numeric amount
+    string status
+  }
+
+  INVOICELINE {
+    uuid id PK
+    uuid invoice_id FK
+    uuid shipment_id FK
+    string description
+    float  qty
+    numeric unit_price
+    numeric amount
+  }
+
+  RECONCILIATION {
+    uuid id PK
+    uuid invoice_id FK
+    uuid shipment_id FK
+    string status
+    json   diffs_json
+  }
+
+  APIKEY {
+    uuid id PK
+    uuid company_id FK
+    string name
+    json   scopes
+    int    rate_limit
+    bool   active
+  }
+
+  WEBHOOKSUBSCRIPTION {
+    uuid id PK
+    uuid company_id FK
+    string url
+    json   events
+    string secret
+    string retry_policy
+  }
+
+  EDIBATCH {
+    uuid id PK
+    uuid company_id FK
+    string direction
+    string type
+    string status
+    json   error_report
+  }
+
+  AUDITLOG {
+    uuid id PK
+    uuid company_id FK
+    uuid actor_user_id FK
+    string entity_type
+    uuid   entity_id
+    string action
+    json   before_json
+    json   after_json
+    timestamptz ts
+  }
+
+  COMPANY ||--o{ BRANCH : has
+  COMPANY ||--o{ USER : has
+  COMPANY ||--o{ PARTY : owns
+  COMPANY ||--o{ LOCATION : owns
+  COMPANY ||--o{ ZONE : owns
+  COMPANY ||--o{ RATECARD : owns
+  COMPANY ||--o{ ORDER : owns
+  COMPANY ||--o{ SHIPMENT : owns
+  COMPANY ||--o{ ROUTEPLAN : owns
+  COMPANY ||--o{ DOCUMENT : owns
+  COMPANY ||--o{ APIKEY : owns
+  COMPANY ||--o{ WEBHOOKSUBSCRIPTION : owns
+  COMPANY ||--o{ EDIBATCH : owns
+  COMPANY ||--o{ AUDITLOG : logs
+
+  PARTY  ||--|| CUSTOMER : is
+  PARTY  ||--|| CARRIER  : is
+  PARTY  ||--o{ CONTRACT : signs
+  RATECARD ||--o{ RATERULE : defines
+  CONTRACT }o--|| RATECARD : uses
+
+  ZONE ||--o{ LOCATION : contains
+  LOCATION ||--o{ GEOFENCE : has
+
+  CARRIER ||--o{ VEHICLE : owns
+  CARRIER ||--o{ DRIVER  : employs
+  DRIVER  ||--o{ ASSIGNMENT : scheduled
+  VEHICLE ||--o{ ASSIGNMENT : used_in
+
+  CUSTOMER ||--o{ ORDER : places
+  ORDER ||--o{ ORDERLINE : includes
+  ORDER ||--o{ SHIPMENT : results_in
+  LOCATION ||--o{ ORDER : pickup
+  LOCATION ||--o{ ORDER : dropoff
+
+  SHIPMENT ||--o{ STOP : contains
+  LOCATION ||--o{ STOP : used_at
+
+  DRIVER ||--o{ ROUTEPLAN : assigned
+  VEHICLE ||--o{ ROUTEPLAN : used_by
+  ROUTEPLAN ||--o{ ROUTETASK : has
+  ROUTETASK }o--|| STOP : targets
+
+  SHIPMENT ||--o{ TRACKINGEVENT : emits
+  SHIPMENT ||--o{ EXCEPTION : has
+
+  SHIPMENT ||--o{ DOCUMENT : docs
+  STOP     ||--o{ DOCUMENT : docs
+  ORDER    ||--o{ DOCUMENT : docs
+
+  SHIPMENT ||--o{ PRICINGRESULT : priced_by
+
+  CUSTOMER ||--o{ INVOICE : billed_to
+  CARRIER  ||--o{ INVOICE : billed_from
+  INVOICE  ||--o{ INVOICELINE : includes
+  INVOICELINE }o--|| SHIPMENT : references
+
+  INVOICE }o--o{ RECONCILIATION : has
+  SHIPMENT }o--o{ RECONCILIATION : reconciled_with
+
+  USER ||--o{ AUDITLOG : acts
+    </div>
+  </div>
+</body>
+</html>

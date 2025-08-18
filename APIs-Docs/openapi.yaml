@@ -1,0 +1,1821 @@
+openapi: 3.0.3
+info:
+  title: TMS Core API
+  version: "1.0.1"
+  description: >
+    Core endpoints for Orders, Planning, Execution, Tracking, Geo, Documents (POD),
+    Pricing/Billing, Integration, and Identity. Dates are RFC-3339 UTC.
+servers:
+  - url: https://api.example.com/api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Health
+    description: Liveness/Readiness checks
+  - name: Identity
+    description: Current user & roles
+  - name: API Keys
+    description: Manage API keys for integrations
+  - name: Customers
+    description: Customer master data
+  - name: Carriers
+    description: Carrier master data
+  - name: Vehicles
+    description: Fleet vehicles
+  - name: Drivers
+    description: Fleet drivers
+  - name: Locations
+    description: Geo locations
+  - name: Zones
+    description: Geo zones / polygons
+  - name: Orders
+    description: Orders intake & validation
+  - name: Planning
+    description: Build route plans
+  - name: Dispatch
+    description: Assign shipments to drivers/vehicles
+  - name: Shipments
+    description: Shipment lifecycle & timeline
+  - name: Tracking
+    description: GPS ingest & traces
+  - name: Geo
+    description: Routing, ETA, matrix
+  - name: Documents
+    description: POD/BOL/Labels metadata & uploads
+  - name: Pricing
+    description: Quotes and rate application
+  - name: Rate Cards
+    description: Rate cards and rules
+  - name: Billing
+    description: Invoices and reconciliation
+  - name: Webhooks
+    description: Outbound event subscriptions
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+
+  /me:
+    get:
+      tags: [Identity]
+      summary: Get current user profile
+      security: [ { bearerAuth: [] } ]
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /apikeys:
+    get:
+      tags: [API Keys]
+      summary: List API keys
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PageLimit' }, { $ref: '#/components/parameters/Cursor' } ]
+      responses:
+        "200":
+          description: List of API keys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListApiKey'
+    post:
+      tags: [API Keys]
+      summary: Create API key
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name: { type: string }
+                scopes: { type: array, items: { type: string } }
+                rate_limit: { type: integer, minimum: 1 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+  /apikeys/{id}:
+    patch:
+      tags: [API Keys]
+      summary: Update API key (name/scopes/rate_limit/active)
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApiKeyUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiKey' }
+    delete:
+      tags: [API Keys]
+      summary: Delete API key (hard delete)
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        "204": { description: Deleted }
+
+  /apikeys/{id}/rotate:
+    post:
+      tags: [API Keys]
+      summary: Rotate API key secret
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Rotated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+
+  /customers:
+    get:
+      tags: [Customers]
+      summary: List customers
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PageLimit' }, { $ref: '#/components/parameters/Cursor' } ]
+      responses:
+        "200":
+          description: List customers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListCustomer' }
+    post:
+      tags: [Customers]
+      summary: Create customer
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+
+  /customers/{id}:
+    get:
+      tags: [Customers]
+      summary: Get customer
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        "200":
+          description: Customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+    patch:
+      tags: [Customers]
+      summary: Update customer
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+    delete:
+      tags: [Customers]
+      summary: Delete customer (soft delete)
+      description: Soft-delete the customer (sets deleted_at). Use for data retention and auditability.
+      x-soft-delete: true
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        "204": { description: Soft-deleted }
+
+  /carriers:
+    get:
+      tags: [Carriers]
+      summary: List carriers
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PageLimit' }, { $ref: '#/components/parameters/Cursor' } ]
+      responses:
+        "200":
+          description: List carriers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListCarrier' }
+    post:
+      tags: [Carriers]
+      summary: Create carrier
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CarrierCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Carrier' }
+
+  /carriers/{id}:
+    get:
+      tags: [Carriers]
+      summary: Get carrier
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Carrier
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Carrier' }
+    patch:
+      tags: [Carriers]
+      summary: Update carrier
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CarrierUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Carrier' }
+    delete:
+      tags: [Carriers]
+      summary: Delete carrier (soft delete)
+      x-soft-delete: true
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses: { "204": { description: Soft-deleted } }
+
+  /vehicles:
+    get:
+      tags: [Vehicles]
+      summary: List vehicles
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PageLimit' }, { $ref: '#/components/parameters/Cursor' } ]
+      responses:
+        "200":
+          description: List vehicles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListVehicle' }
+    post:
+      tags: [Vehicles]
+      summary: Create vehicle
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VehicleCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+
+  /vehicles/{id}:
+    get:
+      tags: [Vehicles]
+      summary: Get vehicle
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Vehicle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+    patch:
+      tags: [Vehicles]
+      summary: Update vehicle
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VehicleUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+    delete:
+      tags: [Vehicles]
+      summary: Delete vehicle (soft delete)
+      x-soft-delete: true
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses: { "204": { description: Soft-deleted } }
+
+  /drivers:
+    get:
+      tags: [Drivers]
+      summary: List drivers
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PageLimit' }, { $ref: '#/components/parameters/Cursor' } ]
+      responses:
+        "200":
+          description: List drivers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListDriver' }
+    post:
+      tags: [Drivers]
+      summary: Create driver
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+
+  /drivers/{id}:
+    get:
+      tags: [Drivers]
+      summary: Get driver
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+    patch:
+      tags: [Drivers]
+      summary: Update driver
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+    delete:
+      tags: [Drivers]
+      summary: Delete driver (soft delete)
+      x-soft-delete: true
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses: { "204": { description: Soft-deleted } }
+
+  /locations:
+    get:
+      tags: [Locations]
+      summary: List locations
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PageLimit' }, { $ref: '#/components/parameters/Cursor' } ]
+      responses:
+        "200":
+          description: List locations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListLocation' }
+    post:
+      tags: [Locations]
+      summary: Create location
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocationCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Location' }
+
+  /locations/{id}:
+    get:
+      tags: [Locations]
+      summary: Get location
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Location
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Location' }
+    patch:
+      tags: [Locations]
+      summary: Update location
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocationUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Location' }
+    delete:
+      tags: [Locations]
+      summary: Delete location (soft delete; blocked if referenced)
+      x-soft-delete: true
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses: { "204": { description: Soft-deleted }, "409": { description: Conflict if referenced by orders/shipments" } }
+
+  /zones:
+    get:
+      tags: [Zones]
+      summary: List zones
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PageLimit' }, { $ref: '#/components/parameters/Cursor' } ]
+      responses:
+        "200":
+          description: List zones
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListZone' }
+    post:
+      tags: [Zones]
+      summary: Create zone
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ZoneCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Zone' }
+
+  /zones/{id}:
+    get:
+      tags: [Zones]
+      summary: Get zone
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Zone
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Zone' }
+    patch:
+      tags: [Zones]
+      summary: Update zone
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ZoneUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Zone' }
+    delete:
+      tags: [Zones]
+      summary: Delete zone (soft delete)
+      x-soft-delete: true
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses: { "204": { description: Soft-deleted } }
+
+  /orders:
+    get:
+      tags: [Orders]
+      summary: Search orders
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+        - name: customer_id
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListOrder' }
+    post:
+      tags: [Orders]
+      summary: Create order
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrder' }
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              description: Resource version
+              schema: { type: string }
+            X-Request-Id:
+              description: Correlation id
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+
+  /orders:bulk:
+    post:
+      tags: [Orders]
+      summary: Bulk import orders
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items: { $ref: '#/components/schemas/CreateOrder' }
+                dry_run: { type: boolean, default: false }
+      responses:
+        "202":
+          description: Accepted
+
+  /orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get order
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+    patch:
+      tags: [Orders]
+      summary: Update order
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+
+  /orders/{id}:validate:
+    post:
+      tags: [Orders]
+      summary: Validate order rules
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid: { type: boolean }
+                  errors: { type: array, items: { type: object } }
+
+  /orders/{id}:ready-to-plan:
+    post:
+      tags: [Orders]
+      summary: Mark order ready to plan
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Marked as ready
+
+  /planning/route-plans:
+    post:
+      tags: [Planning]
+      summary: Build route plan
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BuildPlanRequest' }
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  route_plan_id: { type: string }
+                  status: { type: string, enum: [PROCESSING, COMPLETED, FAILED] }
+
+  /route-plans/{id}:
+    get:
+      tags: [Planning]
+      summary: Get route plan
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Route plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutePlan' }
+
+  /planning/replan:
+    post:
+      tags: [Planning]
+      summary: Replan a subset of shipments
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shipment_ids: { type: array, items: { type: string } }
+      responses:
+        "202":
+          description: Accepted
+
+  /shipments:
+    get:
+      tags: [Shipments]
+      summary: List shipments
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ShipmentStatus' }
+        - name: driver_id
+          in: query
+          schema: { type: string }
+        - name: service_date
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        "200":
+          description: Shipments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListShipment' }
+
+  /shipments/{id}:
+    get:
+      tags: [Shipments]
+      summary: Get shipment
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Shipment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Shipment' }
+
+  /dispatch/assign:
+    post:
+      tags: [Dispatch]
+      summary: Assign shipments to driver/vehicle
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignRequest' }
+      responses:
+        "200": { description: OK }
+
+  /shipments/{id}/status:
+    post:
+      tags: [Shipments]
+      summary: Transition shipment status
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/ShipmentStatus' }
+                notes: { type: string }
+      responses:
+        "200": { description: Status changed }
+
+  /shipments/{id}/timeline:
+    get:
+      tags: [Shipments]
+      summary: Shipment timeline (execution/tracking/docs)
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Timeline
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items: { type: object }
+
+  /tracking/events:
+    post:
+      tags: [Tracking]
+      summary: Ingest GPS events (batch)
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrackingBatch' }
+      responses:
+        "202": { description: Accepted }
+
+  /tracking/heartbeat:
+    post:
+      tags: [Tracking]
+      summary: Driver heartbeat
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                driver_id: { type: string }
+                ts: { type: string, format: date-time }
+      responses:
+        "202": { description: Accepted }
+
+  /shipments/{id}/trace:
+    get:
+      tags: [Tracking]
+      summary: Clean GPS trail for a shipment
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PathId'
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Trace polyline
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  polyline: { type: string }
+                  points: { type: array, items: { $ref: '#/components/schemas/LatLon' } }
+
+  /geo/route:
+    post:
+      tags: [Geo]
+      summary: Compute route
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RouteRequest' }
+      responses:
+        "200":
+          description: Route polyline + ETA
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RouteResponse' }
+
+  /geo/matrix:
+    post:
+      tags: [Geo]
+      summary: Time-distance matrix
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                origins: { type: array, items: { $ref: '#/components/schemas/LatLon' } }
+                destinations: { type: array, items: { $ref: '#/components/schemas/LatLon' } }
+      responses:
+        "200":
+          description: Matrix
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  durations: { type: array, items: { type: array, items: { type: number } } }
+                  distances: { type: array, items: { type: array, items: { type: number } } }
+
+  /docs/uploads:
+    post:
+      tags: [Documents]
+      summary: Request presigned URL for upload
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DocUploadRequest' }
+      responses:
+        "200":
+          description: Upload info
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocUploadResponse' }
+
+  /docs:
+    post:
+      tags: [Documents]
+      summary: Register uploaded document
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DocumentCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Document' }
+
+  /docs/{id}:
+    get:
+      tags: [Documents]
+      summary: Get document metadata and a short-lived URL
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Document
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Document' }
+    delete:
+      tags: [Documents]
+      summary: Delete (revoke) document (soft delete)
+      x-soft-delete: true
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses: { "204": { description: Revoked } }
+
+  /shipments/{id}/docs:
+    get:
+      tags: [Documents]
+      summary: List documents for shipment
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PathId'
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/DocType' }
+      responses:
+        "200":
+          description: Documents
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListDocument' }
+
+  /pricing/quote:
+    post:
+      tags: [Pricing]
+      summary: Quote shipment
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteRequest' }
+      responses:
+        "200":
+          description: Quote result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+
+  /rate-cards:
+    get:
+      tags: [Rate Cards]
+      summary: List rate cards
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      responses:
+        "200":
+          description: Rate cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RateCard' }
+    post:
+      tags: [Rate Cards]
+      summary: Create rate card
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RateCardCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RateCard' }
+
+  /rate-cards/{id}:
+    patch:
+      tags: [Rate Cards]
+      summary: Update rate card
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RateCardUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RateCard' }
+    delete:
+      tags: [Rate Cards]
+      summary: Delete rate card (soft delete / deprecate)
+      x-soft-delete: true
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses: { "204": { description: Deprecated (soft-deleted) } }
+
+  /billing/invoices:
+    get:
+      tags: [Billing]
+      summary: Search invoices
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - name: party_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Invoices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListInvoice' }
+    post:
+      tags: [Billing]
+      summary: Create invoice (batch/period)
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                party_id: { type: string }
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+
+  /billing/invoices/{id}:
+    get:
+      tags: [Billing]
+      summary: Get invoice
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Invoice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+
+  /billing/invoices/{id}:match:
+    post:
+      tags: [Billing]
+      summary: 3-way match invoice (contract/quote/pod)
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses:
+        "200":
+          description: Match result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  diffs: { type: array, items: { type: object } }
+
+  /hooks:
+    get:
+      tags: [Webhooks]
+      summary: List webhooks
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      responses:
+        "200":
+          description: Hooks
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Webhook' }
+    post:
+      tags: [Webhooks]
+      summary: Register webhook
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WebhookCreate' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Webhook' }
+
+  /hooks/{id}:
+    patch:
+      tags: [Webhooks]
+      summary: Update webhook
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WebhookUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Webhook' }
+    delete:
+      tags: [Webhooks]
+      summary: Delete webhook
+      parameters: [ { $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/PathId' } ]
+      responses: { "204": { description: Deleted } }
+
+  /hooks/test:
+    post:
+      tags: [Webhooks]
+      summary: Send test webhook ping
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: string, format: uri }
+                event: { type: string }
+      responses:
+        "200": { description: Sent }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    CompanyId:
+      name: X-Company-Id
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string }
+    PathId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    PageLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+
+  schemas:
+    # Common
+    LatLon:
+      type: object
+      required: [lat, lon]
+      properties:
+        lat: { type: number }
+        lon: { type: number }
+
+    PageMeta:
+      type: object
+      properties:
+        next_cursor: { type: string, nullable: true }
+
+    # Identity
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        locale: { type: string }
+
+    ApiKey:
+      type: object
+      properties:
+        id: { type: string }
+        company_id: { type: string }
+        name: { type: string }
+        scopes: { type: array, items: { type: string } }
+        rate_limit: { type: integer }
+        active: { type: boolean }
+
+    ApiKeyUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        scopes: { type: array, items: { type: string } }
+        rate_limit: { type: integer }
+        active: { type: boolean }
+
+    ListApiKey:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ApiKey' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    # Parties
+    Customer:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        sla_profile: { type: string }
+        account_manager: { type: string }
+        deleted_at: { type: string, format: date-time, nullable: true }
+    CustomerCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        sla_profile: { type: string }
+        account_manager: { type: string }
+    CustomerUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        sla_profile: { type: string }
+        account_manager: { type: string }
+
+    ListCustomer:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Customer' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    Carrier:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scac_code: { type: string }
+        insurance: { type: string }
+        rating: { type: integer }
+        deleted_at: { type: string, format: date-time, nullable: true }
+    CarrierCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        scac_code: { type: string }
+        insurance: { type: string }
+        rating: { type: integer }
+    CarrierUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        scac_code: { type: string }
+        insurance: { type: string }
+        rating: { type: integer }
+
+    ListCarrier:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Carrier' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    Vehicle:
+      type: object
+      properties:
+        id: { type: string }
+        carrier_id: { type: string, nullable: true }
+        plate: { type: string }
+        type: { type: string }
+        capacity_weight_kg: { type: number }
+        capacity_volume_m3: { type: number }
+        skills: { type: array, items: { type: string } }
+        current: { $ref: '#/components/schemas/LatLon' }
+        deleted_at: { type: string, format: date-time, nullable: true }
+    VehicleCreate:
+      type: object
+      required: [plate]
+      properties:
+        carrier_id: { type: string }
+        plate: { type: string }
+        type: { type: string }
+        capacity_weight_kg: { type: number }
+        capacity_volume_m3: { type: number }
+        skills: { type: array, items: { type: string } }
+    VehicleUpdate:
+      type: object
+      properties:
+        carrier_id: { type: string }
+        plate: { type: string }
+        type: { type: string }
+        capacity_weight_kg: { type: number }
+        capacity_volume_m3: { type: number }
+        skills: { type: array, items: { type: string } }
+
+    ListVehicle:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Vehicle' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    Driver:
+      type: object
+      properties:
+        id: { type: string }
+        carrier_id: { type: string, nullable: true }
+        user_id: { type: string, nullable: true }
+        license_no: { type: string }
+        skills: { type: array, items: { type: string } }
+        phone: { type: string }
+        deleted_at: { type: string, format: date-time, nullable: true }
+    DriverCreate:
+      type: object
+      required: [phone]
+      properties:
+        carrier_id: { type: string }
+        user_id: { type: string }
+        license_no: { type: string }
+        skills: { type: array, items: { type: string } }
+        phone: { type: string }
+    DriverUpdate:
+      type: object
+      properties:
+        carrier_id: { type: string }
+        user_id: { type: string }
+        license_no: { type: string }
+        skills: { type: array, items: { type: string } }
+        phone: { type: string }
+
+    ListDriver:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Driver' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    # Geo
+    Location:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        address: { type: string }
+        lat: { type: number }
+        lon: { type: number }
+        accuracy_m: { type: number }
+        type: { type: string }
+        zone_id: { type: string, nullable: true }
+        deleted_at: { type: string, format: date-time, nullable: true }
+    LocationCreate:
+      type: object
+      required: [name, lat, lon]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        lat: { type: number }
+        lon: { type: number }
+        accuracy_m: { type: number }
+        type: { type: string }
+        zone_id: { type: string }
+    LocationUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        address: { type: string }
+        lat: { type: number }
+        lon: { type: number }
+        accuracy_m: { type: number }
+        type: { type: string }
+        zone_id: { type: string }
+
+    ListLocation:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Location' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    Zone:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        polygon: { type: object }
+        deleted_at: { type: string, format: date-time, nullable: true }
+    ZoneCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        polygon: { type: object }
+    ZoneUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        polygon: { type: object }
+
+    ListZone:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Zone' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    # Orders
+    TimeWindow:
+      type: object
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+
+    Cargo:
+      type: object
+      properties:
+        weight_kg: { type: number }
+        volume_m3: { type: number }
+        pallets: { type: integer }
+        hazmat: { type: boolean }
+
+    CreateOrder:
+      type: object
+      required: [customer_id, pickup, dropoff, cargo]
+      properties:
+        customer_id: { type: string }
+        references: { type: array, items: { type: string } }
+        pickup:
+          type: object
+          required: [location_id]
+          properties:
+            location_id: { type: string }
+            time_window: { $ref: '#/components/schemas/TimeWindow' }
+        dropoff:
+          type: object
+          required: [location_id]
+          properties:
+            location_id: { type: string }
+            time_window: { $ref: '#/components/schemas/TimeWindow' }
+        cargo: { $ref: '#/components/schemas/Cargo' }
+        priority: { type: string }
+        notes: { type: string }
+
+    Order:
+      type: object
+      properties:
+        id: { type: string }
+        customer_id: { type: string }
+        pickup: { type: object }
+        dropoff: { type: object }
+        cargo: { $ref: '#/components/schemas/Cargo' }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        etag: { type: string }
+
+    OrderUpdate:
+      type: object
+      properties:
+        references: { type: array, items: { type: string } }
+        pickup: { type: object }
+        dropoff: { type: object }
+        cargo: { $ref: '#/components/schemas/Cargo' }
+        notes: { type: string }
+
+    ListOrder:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Order' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    # Planning
+    BuildPlanRequest:
+      type: object
+      properties:
+        orders: { type: array, items: { type: string } }
+        constraints: { type: object }
+        objective: { type: string, enum: [min_distance, min_time, min_cost] }
+
+    RouteTask:
+      type: object
+      properties:
+        seq: { type: integer }
+        stop_id: { type: string }
+        instruction: { type: string }
+        eta: { type: string, format: date-time }
+
+    RoutePlan:
+      type: object
+      properties:
+        id: { type: string }
+        driver_id: { type: string }
+        vehicle_id: { type: string }
+        service_date: { type: string, format: date }
+        metrics_distance_km: { type: number }
+        metrics_duration_min: { type: integer }
+        metrics_cost: { type: string }
+        tasks: { type: array, items: { $ref: '#/components/schemas/RouteTask' } }
+
+    # Execution / Shipments
+    Stop:
+      type: object
+      properties:
+        id: { type: string }
+        seq: { type: integer }
+        type: { $ref: '#/components/schemas/StopType' }
+        location_id: { type: string }
+        tw_start: { type: string, format: date-time }
+        tw_end: { type: string, format: date-time }
+        service_min: { type: integer }
+        eta: { type: string, format: date-time }
+        ata: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/StopStatus' }
+
+    Shipment:
+      type: object
+      properties:
+        id: { type: string }
+        order_id: { type: string }
+        carrier_id: { type: string }
+        vehicle_id: { type: string }
+        code: { type: string }
+        status: { $ref: '#/components/schemas/ShipmentStatus' }
+        planned_start: { type: string, format: date-time }
+        planned_end: { type: string, format: date-time }
+        distance_km: { type: number }
+        duration_min: { type: integer }
+        stops: { type: array, items: { $ref: '#/components/schemas/Stop' } }
+
+    ListShipment:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Shipment' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    AssignRequest:
+      type: object
+      properties:
+        assignments:
+          type: array
+          items:
+            type: object
+            required: [shipment_id]
+            properties:
+              shipment_id: { type: string }
+              driver_id: { type: string }
+              vehicle_id: { type: string }
+
+    # Tracking
+    TrackingEvent:
+      type: object
+      properties:
+        shipment_id: { type: string }
+        driver_id: { type: string }
+        vehicle_id: { type: string }
+        ts: { type: string, format: date-time }
+        position: { $ref: '#/components/schemas/LatLon' }
+        speed_kph: { type: number }
+        heading: { type: integer }
+        event: { $ref: '#/components/schemas/TrackingEventType' }
+        source: { $ref: '#/components/schemas/TrackingSource' }
+        accuracy_m: { type: number }
+        battery: { type: number }
+        meta: { type: object }
+
+    TrackingBatch:
+      type: object
+      properties:
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/TrackingEvent' }
+
+    # Geo routing
+    RouteRequest:
+      type: object
+      properties:
+        waypoints:
+          type: array
+          items: { $ref: '#/components/schemas/LatLon' }
+        profile: { type: string, enum: [truck, car] }
+
+    RouteResponse:
+      type: object
+      properties:
+        distance_km: { type: number }
+        duration_min: { type: number }
+        polyline: { type: string }
+        eta: { type: string, format: date-time }
+
+    # Docs
+    OwnerType:
+      type: string
+      enum: [SHIPMENT, STOP, ORDER]
+
+    DocType:
+      type: string
+      enum: [POD, BOL, LABEL, PHOTO]
+
+    Document:
+      type: object
+      properties:
+        id: { type: string }
+        owner_type: { $ref: '#/components/schemas/OwnerType' }
+        owner_id: { type: string }
+        doc_type: { $ref: '#/components/schemas/DocType' }
+        mime: { type: string }
+        size: { type: integer }
+        storage_url: { type: string }
+        checksum: { type: string }
+        created_at: { type: string, format: date-time }
+
+    DocumentCreate:
+      type: object
+      required: [owner, doc_type]
+      properties:
+        owner:
+          type: object
+          properties:
+            type: { $ref: '#/components/schemas/OwnerType' }
+            id: { type: string }
+        doc_type: { $ref: '#/components/schemas/DocType' }
+        mime: { type: string }
+        size: { type: integer }
+        filename: { type: string }
+
+    ListDocument:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Document' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    DocUploadRequest:
+      type: object
+      properties:
+        owner:
+          type: object
+          properties:
+            type: { $ref: '#/components/schemas/OwnerType' }
+            id: { type: string }
+        doc_type: { $ref: '#/components/schemas/DocType' }
+        mime: { type: string }
+        size: { type: integer }
+        filename: { type: string }
+
+    DocUploadResponse:
+      type: object
+      properties:
+        upload_url: { type: string }
+        headers: { type: object, additionalProperties: true }
+        document:
+          type: object
+          properties:
+            id: { type: string }
+            expires_at: { type: string, format: date-time }
+
+    # Pricing / Billing
+    RateCard:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        currency: { type: string }
+        scope: { type: string }
+        effective_from: { type: string, format: date-time }
+        effective_to: { type: string, format: date-time }
+
+    RateCardCreate:
+      type: object
+      required: [name, currency]
+      properties:
+        name: { type: string }
+        currency: { type: string }
+        scope: { type: string }
+        effective_from: { type: string, format: date-time }
+        effective_to: { type: string, format: date-time }
+
+    RateCardUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        currency: { type: string }
+        scope: { type: string }
+        effective_from: { type: string, format: date-time }
+        effective_to: { type: string, format: date-time }
+
+    QuoteRequest:
+      type: object
+      properties:
+        shipment_id: { type: string }
+        currency: { type: string }
+
+    QuoteBreakdownItem:
+      type: object
+      properties:
+        item: { type: string }
+        amount: { type: string }
+        rate: { type: string }
+        qty: { type: number }
+
+    Quote:
+      type: object
+      properties:
+        shipment_id: { type: string }
+        currency: { type: string }
+        total: { type: string }
+        breakdown:
+          type: array
+          items: { $ref: '#/components/schemas/QuoteBreakdownItem' }
+
+    InvoiceStatus:
+      type: string
+      enum: [DRAFT, ISSUED, MATCHED, PAID, DISPUTED]
+
+    InvoiceLine:
+      type: object
+      properties:
+        id: { type: string }
+        shipment_id: { type: string }
+        description: { type: string }
+        qty: { type: number }
+        unit_price: { type: string }
+        amount: { type: string }
+
+    Invoice:
+      type: object
+      properties:
+        id: { type: string }
+        party_id: { type: string }
+        currency: { type: string }
+        amount: { type: string }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceLine' }
+
+    ListInvoice:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Invoice' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    # Integration
+    Webhook:
+      type: object
+      properties:
+        id: { type: string }
+        url: { type: string, format: uri }
+        events: { type: array, items: { type: string } }
+        secret: { type: string }
+        retry_policy: { type: string }
+    WebhookCreate:
+      type: object
+      required: [url, events]
+      properties:
+        url: { type: string, format: uri }
+        events: { type: array, items: { type: string } }
+        secret: { type: string }
+        retry_policy: { type: string }
+    WebhookUpdate:
+      type: object
+      properties:
+        url: { type: string, format: uri }
+        events: { type: array, items: { type: string } }
+        secret: { type: string }
+        retry_policy: { type: string }
+
+    # Enums
+    Role:
+      type: string
+      enum: [ADMIN, MANAGER, DISPATCHER, DRIVER, FINANCE, CUSTOMER]
+    OrderStatus:
+      type: string
+      enum: [CREATED, VALIDATED, READY_TO_PLAN, CANCELED]
+    ShipmentStatus:
+      type: string
+      enum: [PLANNED, ASSIGNED, IN_TRANSIT, DELIVERED, CLOSED, EXCEPTION, CANCELED]
+    StopType:
+      type: string
+      enum: [PICKUP, DROPOFF, BREAK, OTHER]
+    StopStatus:
+      type: string
+      enum: [PENDING, ARRIVED, DEPARTED, SKIPPED]
+    TrackingEventType:
+      type: string
+      enum: [LOCATION_UPDATE, STOP_ARRIVAL, STOP_DEPARTURE, BREAKDOWN, NOTE]
+    TrackingSource:
+      type: string
+      enum: [MOBILE, CARRIER_API]
