@@ -20,7 +20,101 @@
     a{color:var(--muted)}
   </style>
 </head>
-<body>
+<body style="margin: 0;">
+  <!-- NAVBAR (opaque) -->
+<nav class="navbar">
+  <div class="nav-wrap">
+    <a class="nav-brand" href="../index.html" aria-label="Accueil TMS Docs">TMS Docs</a>
+
+    <button class="nav-toggle" aria-label="Ouvrir le menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+
+    <ul class="nav-links">
+      <li><a href="#">Structure / Architecture</a></li>
+      <li><a href="../Models/models.html">Entités (ERD)</a></li>
+      <li><a href="../APIs-Docs/swagger.html">Documentation API</a></li>
+      <li><a href="../Cahier-des-charges/cahier-des-charges.html">Cahier des charges</a></li>
+    </ul>
+  </div>
+</nav>
+
+<style>
+  :root{
+    --bg:#0b1020;--card:#10172a;--ink:#e8eefc;--muted:#9ad1ff;--border:#1f2a44;
+  }
+  /* Barre de navigation opaque */
+  .navbar{
+    position:sticky; top:0; z-index:1000;
+    background: var(--card);
+    border-bottom:1px solid var(--border);
+    box-shadow:0 6px 20px rgba(0,0,0,.35);
+  }
+  .nav-wrap{
+    max-width:1200px; margin:0 auto; padding:10px 14px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .nav-brand{
+    font-weight:700; color:var(--ink); letter-spacing:.2px; font-size:18px;
+  }
+  .nav-links{
+    list-style:none; margin:0; padding:0; display:flex; gap:10px; align-items:center;
+  }
+  .nav-links a{
+    display:block; padding:8px 12px; border:1px solid transparent; border-radius:10px;
+    color:var(--ink); text-decoration:none; font-size:14px;
+  }
+  .nav-links a:hover{ background:#0f162b; border-color:var(--border); }
+  .nav-links a.active{
+    outline:2px solid #385a9f; background:#0f162b; border-color:#2a3f66;
+  }
+
+  /* Toggle (mobile) */
+  .nav-toggle{
+    display:none; background:transparent; border:1px solid var(--border);
+    border-radius:10px; padding:8px; cursor:pointer;
+  }
+  .nav-toggle span{
+    display:block; width:20px; height:2px; background:var(--ink); margin:4px 0;
+  }
+
+  /* Responsive */
+  @media (max-width:820px){
+    .nav-toggle{ display:block; }
+    .nav-links{
+      position:fixed; right:10px; left:10px; top:58px;
+      background:var(--card); border:1px solid var(--border); border-radius:12px;
+      padding:8px; display:none; flex-direction:column; gap:6px;
+      box-shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    .nav-links.show{ display:flex; }
+    .nav-links a{ width:100%; }
+  }
+</style>
+
+<script>
+  // Ouvrir/fermer le menu mobile
+  const btn = document.querySelector('.nav-toggle');
+  const list = document.querySelector('.nav-links');
+  if(btn && list){
+    btn.addEventListener('click', ()=>{
+      const open = list.classList.toggle('show');
+      btn.setAttribute('aria-expanded', open?'true':'false');
+    });
+  }
+
+  // Marquer le lien actif selon l’URL
+  (function markActive(){
+    const here = location.pathname.split('/').pop().toLowerCase() || 'index.html';
+    document.querySelectorAll('.nav-links a').forEach(a=>{
+      const href = (a.getAttribute('href')||'').toLowerCase();
+      if(href.endsWith(here)) a.classList.add('active');
+    });
+  })();
+</script>
+<div style="margin: 10px;">
+
+
   <header class="card">
     <div class="toolbar">
       <button onclick="toggleTheme()">Toggle Theme</button>
@@ -30,15 +124,300 @@
     <h1>TMS Architecture</h1>
     <p class="note">This page renders Mermaid diagrams (from a CDN). Pick a tab below.</p>
     <div class="tabs" id="tabs">
+      <div class="tab" data-target="flow-ops">Flow — Opérations & Back-office</div>
+      <div class="tab" data-target="scenarios">TMS — Scénarios opérationnels</div>
       <div class="tab active" data-target="ctx">Context Diagram</div>
       <div class="tab" data-target="cnt">Containers/Services</div>
-      <div class="tab" data-target="seq1">Sequence A: Order → Plan → Execute → POD</div>
-      <div class="tab" data-target="seq2">Sequence B: Driver GPS Ingest</div>
-      <div class="tab" data-target="state">State Machine — Shipment</div>
+      <div class="tab" data-target="seq1">Sequences</div>
+      
+      <div class="tab" data-target="rbac">Utilisateurs & Rôles</div>
+      <div class="tab" data-target="erd-core">ERD — Core Entities</div>
     </div>
   </header>
 
   <main class="card">
+
+<section id="flow-ops" style="display:none">
+  <h2>Flow — Operations & Back-office</h2>
+  <pre class="mermaid" data-rendered="0">
+flowchart LR
+  %% --- Validation loop ---
+  A[Order received] --> AV{Valid}
+  AV -->|Yes| B[Route planning]
+  AV -->|No| AF[Fix data]
+  AF --> AV
+
+  %% --- Feasibility loop ---
+  B --> BP{Feasible}
+  BP -->|Yes| C[Driver assignment]
+  BP -->|No| BT[Tune constraints]
+  BT --> B
+
+  %% --- Assignment loop ---
+  C --> CA{Driver available}
+  CA -->|Yes| D[GPS tracking]
+  CA -->|No| CR[Reassign]
+  CR --> C
+
+  %% --- Incident / Replan loop ---
+  D --> E{Incident}
+  E -->|Yes| F[Resolution]
+  F --> G[Replan]
+  G --> D
+  E -->|No| H[POD captured]
+
+  %% --- POD completeness loop ---
+  H --> HP{POD complete}
+  HP -->|Yes| I[Delivery confirmed]
+  HP -->|No| HR[Capture again]
+  HR --> H
+
+  %% --- 3-way match loop ---
+  I --> J[Billing]
+  J --> K[Three way match]
+  K --> KM{Matched}
+  KM -->|Yes| L[Invoice issued]
+  KM -->|No| KR[Resolve diffs]
+  KR --> K
+
+  %% --- Closeout ---
+  L --> M[Reporting KPIs]
+  M --> N[Close shipment]
+  </pre>
+
+  <!-- Détails FR sous chaque boucle -->
+  <div class="note fr" style="margin-top:16px; line-height:1.6">
+    <h3>Détails des boucles (FR)</h3>
+
+    <h4>1) Boucle de validation de commande</h4>
+    <ul>
+      <li><strong>Déclencheur :</strong> création d’une commande.</li>
+      <li><strong>Règles :</strong> champs requis, fenêtres temporelles plausibles, coordonnées valides, références client.</li>
+      <li><strong>Actions :</strong> corriger les données (client, lieux, TW) puis relancer la validation.</li>
+      <li><strong>Sortie :</strong> <em>Valid = Yes</em> → passage à la planification.</li>
+      <li><strong>KPIs :</strong> % d’ordres valides au 1er essai, temps moyen de correction, motifs d’échec principaux.</li>
+    </ul>
+
+    <h4>2) Boucle de faisabilité de planification</h4>
+    <ul>
+      <li><strong>Déclencheur :</strong> tentative de planification.</li>
+      <li><strong>Contraintes :</strong> capacité (poids/volume), TW, distance/ETA, priorités, compétences (hazmat, température).</li>
+      <li><strong>Actions :</strong> ajuster contraintes, scinder la commande, changer profil véhicule, relancer l’optimizer.</li>
+      <li><strong>Sortie :</strong> <em>Feasible = Yes</em> → affectation ; sinon nouvelles itérations.</li>
+      <li><strong>KPIs :</strong> taux de faisabilité, itérations moyennes, objectif (coût/distance/temps).</li>
+    </ul>
+
+    <h4>3) Boucle d’affectation chauffeur/véhicule</h4>
+    <ul>
+      <li><strong>Déclencheur :</strong> route plan prête mais ressource indisponible.</li>
+      <li><strong>Règles :</strong> disponibilité, compétences, fenêtre de service, conformité (permis, restrictions).</li>
+      <li><strong>Actions :</strong> réaffecter (swap driver/vehicle), ajuster date de service, re-vérifier conflits.</li>
+      <li><strong>Sortie :</strong> <em>Driver available = Yes</em> → suivi GPS.</li>
+      <li><strong>KPIs :</strong> temps d’affectation, % on-time, nb de réaffectations / 100 expéditions.</li>
+    </ul>
+
+    <h4>4) Boucle d’incident et de replanning</h4>
+    <ul>
+      <li><strong>Déclencheur :</strong> panne, trafic, refus, site fermé, écart d’ETA.</li>
+      <li><strong>Actions :</strong> créer une Exception, définir résolution, replanifier partiellement, notifier les parties.</li>
+      <li><strong>Sortie :</strong> retour au <em>GPS tracking</em> avec nouvel ETA / nouvel ordre des arrêts.</li>
+      <li><strong>KPIs :</strong> MTTR (temps moyen de résolution), nb de replanifications, impact OTIF.</li>
+    </ul>
+
+    <h4>5) Boucle de complétude du POD</h4>
+    <ul>
+      <li><strong>Déclencheur :</strong> livraison effectuée, POD manquant/incomplet.</li>
+      <li><strong>Critères :</strong> signature, photos, nom du réceptionnaire, validations automatiques (checksum/OCR).</li>
+      <li><strong>Actions :</strong> recapturer le POD, compléter les champs, re-valider.</li>
+      <li><strong>Sortie :</strong> <em>POD complete = Yes</em> → confirmation de livraison.</li>
+      <li><strong>KPIs :</strong> délai de capture POD, % de POD complets, rejets/recaptures.</li>
+    </ul>
+
+    <h4>6) Boucle de rapprochement 3-voies</h4>
+    <ul>
+      <li><strong>Déclencheur :</strong> facturation prête ; comparaison contrat / devis / POD.</li>
+      <li><strong>Tolérances :</strong> seuils écart (montant, distance, accessoriaux).</li>
+      <li><strong>Actions :</strong> analyser écarts, corriger lignes, accepter/contester, relancer le match.</li>
+      <li><strong>Sortie :</strong> <em>Matched = Yes</em> → facture émise ; sinon itérations jusqu’à résolution.</li>
+      <li><strong>KPIs :</strong> taux de match, valeur totale des écarts, délai de résolution.</li>
+    </ul>
+  </div>
+</section>
+
+
+
+<section id="scenarios" class="note fr" style="display: none;">
+  <h2>TMS — Scénarios opérationnels (vue de bout en bout)</h2>
+
+  <!-- Scénario 1 -->
+  <!-- Diagramme (LR) -->
+  <pre class="mermaid" data-rendered="0">flowchart LR
+O[Order received] --> V[Validate]
+V -->|ok| P[Plan]
+V -->|fix| F[Fix data]
+F --> V
+P --> D[Dispatch]
+D --> T[Execute and track]
+T --> POD[POD]
+POD --> DEL[Delivered]
+DEL --> INV[Invoice]
+INV --> CLS[Close]
+</pre>
+
+  <h3>Scénario 1 — Parcours heureux (commande unique → expédition unique)</h3>
+  <p><strong>Scène :</strong> Le client « Alta » demande le transport de 8 palettes de l’entrepôt vers un magasin.</p>
+  <ol>
+    <li><strong>Création de commande :</strong> le client saisit retrait, livraison, fenêtre temporelle et priorité.</li>
+    <li><strong>Validation automatique :</strong> adresses valides, fenêtres cohérentes, charge compatible.</li>
+    <li><strong>Planification simple :</strong> le système calcule distance/temps et crée 1 expédition (Pickup → Dropoff) avec ETA.</li>
+    <li><strong>Dispatch :</strong> affectation au chauffeur et au véhicule ; l’app chauffeur reçoit l’itinéraire.</li>
+    <li><strong>Exécution & tracking :</strong> envoi de points GPS ; arrivée et départ enregistrés aux arrêts.</li>
+    <li><strong>Preuve de livraison (POD) :</strong> signature et photos capturées via l’app, archivées.</li>
+    <li><strong>Confirmation :</strong> l’expédition passe à <em>DELIVERED</em> et partira en facturation.</li>
+  </ol>
+  <ul>
+    <li><strong>Ce que voit le client :</strong> suivi en temps réel, ETA, notification « livré » avec POD.</li>
+    <li><strong>Côté système :</strong> Order → Shipment/Stops → Tracking → POD → prêt pour Billing.</li>
+  </ul>
+
+  <!-- Scénario 2 -->
+  <pre class="mermaid" data-rendered="0">flowchart LR
+O1[Order A] --> PL[Plan route]
+O2[Order B] --> PL
+O3[Order C] --> PL
+PL --> S[Shipment with stops]
+S --> A[Stop A]
+A --> B[Stop B]
+B --> C[Stop C]
+C --> POD[POD each]
+POD --> DEL[Delivered]
+</pre>
+
+  <h3>Scénario 2 — Consolidation multi-arrêts sur un seul véhicule</h3>
+  <p><strong>Scène :</strong> Trois commandes pour trois magasins proches, enlèvement au même entrepôt.</p>
+  <ol>
+    <li><strong>Réception de 3 commandes</strong> dans un créneau rapproché ; toutes valides.</li>
+    <li><strong>Optimisation :</strong> un <em>Route Plan</em> unique : Entrepôt → A → B → C, respect des fenêtres.</li>
+    <li><strong>Dispatch :</strong> affectation au même chauffeur et même véhicule.</li>
+    <li><strong>Exécution :</strong> livraison séquencée ; ETA recalculée après chaque événement.</li>
+    <li><strong>POD par arrêt :</strong> chaque dropoff a sa propre preuve de livraison.</li>
+  </ol>
+  <ul>
+    <li><strong>Bénéfice opérationnel :</strong> moins de kilomètres et de temps, respect des SLAs multi-clients.</li>
+  </ul>
+
+  <!-- Scénario 3 -->
+  <pre class="mermaid" data-rendered="0">flowchart LR
+RUN[Execute and track] --> DEC{Incident decision}
+DEC -->|yes| INC[Open incident]
+INC --> RPL[Replan]
+RPL --> NTF[Notify parties]
+NTF --> RUN
+DEC -->|no| CONT[Continue route]
+CONT --> POD[POD]
+POD --> DEL[Delivered]
+</pre>
+
+  <h3>Scénario 3 — Incident & replanification (traffic, panne, refus)</h3>
+  <p><strong>Scène :</strong> En route vers le magasin B, un fort embouteillage décale l’ETA hors fenêtre.</p>
+  <ol>
+    <li><strong>Détection :</strong> le système constate le risque de retard (ETA > fin de fenêtre).</li>
+    <li><strong>Ouverture d’incident :</strong> ticket « trafic sévère » ; décision de passer d’abord chez C.</li>
+    <li><strong>Replan partiel :</strong> inversion B↔C ; nouvelles ETAs poussées à l’app chauffeur.</li>
+    <li><strong>Notifications :</strong> B et C reçoivent l’ETA mise à jour.</li>
+    <li><strong>Reprise :</strong> livraison C puis B dans une fenêtre alternative acceptable.</li>
+  </ol>
+  <ul>
+    <li><strong>Résultat :</strong> service sauvé, incident documenté pour l’amélioration continue.</li>
+  </ul>
+
+  <!-- Scénario 4 -->
+  <pre class="mermaid" data-rendered="0">flowchart LR
+CAP[POD captured] --> CHK{POD complete}
+CHK -->|yes| DEL[Delivered]
+CHK -->|no| REC[Recapture POD]
+REC --> CAP
+</pre>
+
+  <h3>Scénario 4 — POD incomplet puis correction</h3>
+  <p><strong>Scène :</strong> À la livraison, la photo est floue et la signature manque.</p>
+  <ol>
+    <li><strong>Contrôle automatique du POD :</strong> détection d’un champ manquant (signature).</li>
+    <li><strong>Demande de recapture :</strong> le chauffeur recontacte le destinataire, recapture le POD.</li>
+    <li><strong>Validation :</strong> POD complet ; l’expédition est confirmée <em>DELIVERED</em> et intégrée à la facturation.</li>
+  </ol>
+
+  <!-- Scénario 5 -->
+  <pre class="mermaid" data-rendered="0">flowchart LR
+BIL[Billing] --> MTCH[Three way match]
+MTCH --> OK[Matched]
+MTCH --> DIFF[Differences found]
+OK --> ISS[Invoice issued]
+DIFF --> FIX[Resolve diffs]
+FIX --> MTCH
+</pre>
+
+  <h3>Scénario 5 — Écart de facturation et traitement (3-Way Match)</h3>
+  <p><strong>Scène :</strong> La facture agrégée du mois présente 4&nbsp;% d’écart vs le devis prévu.</p>
+  <ol>
+    <li><strong>Rapprochement 3 voies :</strong> Contrat ↔ Devis ↔ POD ; la distance réelle est plus élevée (détour incident).</li>
+    <li><strong>Proposition :</strong> ajout d’un accessorial « détour » selon la politique du contrat.</li>
+    <li><strong>Validation & émission :</strong> accord client → mise à jour → statut <em>ISSUED</em>.</li>
+  </ol>
+
+  <!-- Scénario 6 -->
+  <pre class="mermaid" data-rendered="0">flowchart LR
+E1[order.created] --> WH[Webhooks]
+E2[shipment.status_changed] --> WH
+E3[doc.created POD] --> WH
+E4[invoice.issued] --> WH
+WH --> ERP[ERP]
+WH --> PORT[Store portal]
+WH --> DMS[Docs archive]
+WH --> ACC[Accounting]
+</pre>
+
+  <h3>Scénario 6 — Intégrations et notifications (Webhooks / ERP)</h3>
+  <p><strong>Scène :</strong> Les systèmes tiers veulent suivre automatiquement l’avancement.</p>
+  <ul>
+    <li><strong>À la création commande :</strong> <code>order.created</code> — l’ERP client synchronise l’état interne.</li>
+    <li><strong>Au changement de statut expédition :</strong> <code>shipment.status_changed</code> — portail magasin affiche ETA.</li>
+    <li><strong>À la création de POD :</strong> <code>doc.created(type=POD)</code> — archivage auto côté client.</li>
+    <li><strong>À l’émission de facture :</strong> <code>invoice.issued</code> — le module comptable crée l’écriture.</li>
+  </ul>
+
+  <!-- Scénario 7 -->
+  <pre class="mermaid" data-rendered="0">flowchart LR
+DRP[Dropoff] --> PAR{Partial delivery}
+PAR -->|accepted| POD1[POD delivery]
+PAR -->|rejected| RPLAN[Plan return]
+RPLAN --> RET[Return to DC]
+POD1 --> INV[Invoice accepted items]
+RET --> POD2[POD return]
+POD2 --> CLS[Close]
+</pre>
+
+  <h3>Scénario 7 — Livraison partielle & retour</h3>
+  <p><strong>Scène :</strong> Le magasin refuse deux articles (emballage endommagé).</p>
+  <ol>
+    <li><strong>Livraison partielle :</strong> le chauffeur remet les articles acceptés et enregistre le motif de refus.</li>
+    <li><strong>Retour planifié :</strong> création d’un stop « retour dépôt » pour les articles refusés en fin de tournée.</li>
+    <li><strong>POD double :</strong> POD de livraison partielle + preuve de retour au dépôt ; la facturation ne couvre que l’accepté.</li>
+  </ol>
+
+  <hr>
+
+  <h4>Notes générales</h4>
+  <ul>
+    <li>Chaque scénario est compatible avec un cycle <em>Order → Plan → Dispatch → Execute → POD → Billing → Close</em>.</li>
+    <li>Les webhooks permettent d’informer les systèmes tiers en quasi temps réel sans couplage fort.</li>
+    <li>La qualité du POD et la gestion des incidents impactent directement les SLAs (OTIF) et la rentabilité.</li>
+  </ul>
+</section>
+
+
+
+
     <!-- Context -->
     <section id="ctx">
       <h2>1) Context Diagram</h2>
@@ -53,9 +432,19 @@ flowchart LR
   INT -->|EDI / HTTPS| CARR[Carrier TMS]
   PAY[Accounting / ERP] -->|Batch ETL| REP[Reporting / BI]
   GW -->|SQL ETL| REP
-
-
 </pre>
+
+<div class="note fr" style="margin-top:10px; line-height:1.6">
+  <ul>
+    <li><strong>Clients & App Chauffeur → API Gateway (REST) :</strong> toutes les intégrations passent par la passerelle avec en-têtes <code>X-Company-Id</code> et jetons JWT. Les créations sensibles (ex. <code>POST /orders</code>) sont idempotentes.</li>
+    <li><strong>Identity & Access (OIDC/JWT) :</strong> le Gateway valide la signature des tokens, applique rôles/scopes (RBAC) et enrichit les requêtes par l’identité courante.</li>
+    <li><strong>Maps Provider (pointillé) :</strong> service tiers utilisé en arrière-plan pour géocodage, matrices distance/temps et ETA. Les clients n’y appellent jamais directement.</li>
+    <li><strong>Integration Hub :</strong> webhooks sortants vers ERP/portail client (notifications d’état, POD, exceptions) avec retry/DLQ. Vers les TMS transporteurs, échanges <em>EDI/HTTPS</em> (X12/EDIFACT ou APIs modernes).</li>
+    <li><strong>Reporting / BI :</strong> alimentation asynchrone par <em>SQL/ETL</em> depuis l’API Gateway et par <em>Batch ETL</em> depuis la comptabilité. Données historisées pour KPI et analyses (SLA, on-time, coût/km).</li>
+    <li><strong>Observabilité & traçage :</strong> chaque requête véhicule un <code>X-Request-Id</code> et des <em>trace/span ids</em> pour corréler API, webhooks et jobs ETL.</li>
+  </ul>
+</div>
+
     </section>
 
     <!-- Containers -->
@@ -132,15 +521,77 @@ flowchart TB
   ORD -. "ready_to_plan" .-> OPT
   EXE -. "replan request" .-> OPT
   OPT -- "write route plan" --> EXE
-
 </pre>
+
+<div class="note fr" style="margin-top:10px; line-height:1.6">
+  <ul>
+    <li><strong>Découpage logique :</strong> l’architecture est séparée en <em>Core TMS</em> (APIs métier synchrones), <em>Edge Services</em> (charges calcul/ingestion élastiques) et <em>Data Stores</em> (couches persistance spécialisées).</li>
+
+    <li><strong>Core TMS :</strong> 
+      <em>Identity</em> (authN/RBAC), <em>Parties</em> (clients/transporteurs), <em>Geo</em> (géocodage/ETA), 
+      <em>Orders</em>, <em>Execution</em> (expéditions/stops), <em>Pricing</em> (devis/règles), 
+      <em>Billing</em> (factures/matching), <em>Integration</em> (clés API/webhooks/EDI).
+      Ces services sont stateless et lisent/écrivent le <em>Postgres</em>.
+    </li>
+
+    <li><strong>Edge Services (scalables) :</strong> 
+      <em>Tracking Ingest</em> absorbe le GPS en masse vers la base <em>Time-series</em>; 
+      <em>Planning Optimizer</em> exécute les heuristiques/solveurs; 
+      <em>Webhook Dispatcher</em> alimente les abonnés externes (retry/DLQ); 
+      <em>Docs Service</em> gère les uploads vers le <em>Object Storage</em>.
+    </li>
+
+    <li><strong>Data Stores :</strong> 
+      <em>Postgres</em> (source of truth relationnelle), 
+      <em>Redis</em> (cache, verrous, idempotence), 
+      <em>Time-series</em> (traces GPS rapides), 
+      <em>Object Storage</em> (POD/BOL/Photos), 
+      <em>Event Bus</em> (découplage pub/sub), 
+      <em>Search/OLAP</em> (index analytique et recherche).
+    </li>
+
+    <li><strong>Appels synchrones (traits pleins) :</strong> 
+      <code>Orders → Pricing</code> (devis), <code>Pricing/Orders/Execution → Geo</code> (distance/ETA/routage), <code>Docs → Object Storage</code> (upload signé). Ces chemins doivent être rapides & idempotents.</li>
+
+    <li><strong>Événements (pointillés) :</strong> 
+      création/maj d’ordre, devis, changements d’état expédition, documents, tracking, factures, et plans générés publient sur l’<em>Event Bus</em>. 
+      Les consommateurs principaux sont <em>Webhook Dispatcher</em>, <em>Integration</em>, <em>Search/OLAP</em> et <em>Execution</em> (pour nourrir la timeline).
+    </li>
+
+    <li><strong>Boucle d’optimisation :</strong> 
+      <em>Orders</em> émet <code>ready_to_plan</code>, <em>Execution</em> peut demander un <code>replan</code>; 
+      l’<em>Optimizer</em> écrit un <em>route plan</em> dans <em>Execution</em>. Isolation forte (peut monter/descendre sans impacter le Core).
+    </li>
+
+    <li><strong>Multi-tenant & sécurité :</strong> scoping systématique par <code>X-Company-Id</code>, 
+      JWT/OIDC côté passerelle, <em>API Keys</em> pour intégrations, quotas et rate-limits par clé/société.
+    </li>
+
+    <li><strong>Idempotence & fiabilité :</strong> clés d’idempotence pour créations (orders, tracking, uploads), 
+      pattern <em>outbox</em> pour publier sur le bus, consommateurs <em>at-least-once</em> et idempotents (ré-exécution sûre).
+    </li>
+
+    <li><strong>Résilience :</strong> retries avec backoff, DLQ pour webhooks/ingestions, 
+      circuit-breakers vers <em>Geo</em>/<em>Maps</em>, caches TTL, et modes dégradés (ETA approximative, plan manuel).
+    </li>
+
+    <li><strong>Observabilité :</strong> métriques clé (latence Pricing/Geo, lag Event Bus, débit tracking, temps de planification), 
+      journaux structurés avec corrélation <code>X-Request-Id</code> et traces distribuées.</li>
+
+    <li><strong>Lecture du diagramme :</strong> <em>traits pleins = appels synchrones</em>, 
+      <em>pointillés = événements</em>; les sous-graphes indiquent les domaines qui s’<em>échelonnent indépendamment</em> et leurs stores associés.
+    </li>
+  </ul>
+</div>
+
     </section>
 
-    <!-- Sequence A -->
-    <section id="seq1" style="display:none">
-      <h2>3) Sequence A — Order → Plan → Execute → POD</h2>
-      <pre class="mermaid" data-rendered="0">
-sequenceDiagram
+
+   <section id="seq1" style="display:none">
+
+  <!-- Sequence A -->
+  <h2>3) Sequence A — Order → Plan → Execute → POD</h2>
+  <pre class="mermaid" data-rendered="0">sequenceDiagram
   autonumber
   participant Client
   participant Orders
@@ -158,7 +609,7 @@ sequenceDiagram
 
   alt Optimizer builds plan
     Optimizer->>Execution: POST /dispatch/assign (route_plan)
-    Execution-->>Client: Shipments [PLANNED→ASSIGNED]
+    Execution-->>Client: Shipments [PLANNED to ASSIGNED]
   else No feasible plan
     Optimizer-->>Orders: Event planning_failed(reason)
     Orders-->>Client: 409/422 (cannot plan)
@@ -170,13 +621,20 @@ sequenceDiagram
   Execution-->>Billing: Event ready_for_billing(shipment_id)
   Billing-->>Client: Invoice issued (optional)
 </pre>
-    </section>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>Création & idempotence :</strong> le client crée la commande via <code>POST /orders</code> avec une clé d’idempotence afin d’éviter les doublons. Les validations métier minimales sont effectuées (adresses, fenêtres de temps, poids/volume).</li>
+      <li><strong>Pré-valorisation :</strong> le service <em>Pricing</em> renvoie un devis indicatif (distance/temps + règles tarifaires), stocké avec la commande pour traçabilité.</li>
+      <li><strong>Évènement “ready_to_plan” :</strong> une fois la commande validée, un évènement est émis vers l’<em>Optimizer</em> qui tente une insertion dans les tournées existantes ou génère un nouveau plan.</li>
+      <li><strong>Planification :</strong> si faisable, un <em>route_plan</em> est écrit dans <em>Execution</em> et des expéditions passent <code>PLANNED→ASSIGNED</code>. Sinon, un évènement <em>planning_failed</em> est retourné avec la cause (fenêtre trop serrée, capacité, zone indisponible...).</li>
+      <li><strong>Exécution & POD :</strong> à la livraison (<code>DELIVERED</code>), le client enregistre le POD via <code>POST /docs</code>. L’évènement <em>pod.captured</em> déclenche <em>ready_for_billing</em>.</li>
+      <li><strong>Facturation :</strong> selon la politique, la facture peut être immédiate ou regroupée par période/partie avant le rapprochement 3-voies.</li>
+    </ul>
+  </div>
 
-    <!-- Sequence B -->
-    <section id="seq2" style="display:none">
-      <h2>4) Sequence B — Driver GPS Ingest</h2>
-      <pre class="mermaid" data-rendered="0">
-sequenceDiagram
+  <!-- Sequence B -->
+  <h2>4) Sequence B — Driver GPS Ingest</h2>
+  <pre class="mermaid" data-rendered="0">sequenceDiagram
   autonumber
   participant DriverApp
   participant TrackingIngest
@@ -191,13 +649,19 @@ sequenceDiagram
   EventBus-->>Execution: tracking events (partitioned by shipment)
   Execution->>DriverApp: (optional) ETA / next stop
 </pre>
-    </section>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>Ingestion par lots :</strong> l’app chauffeur envoie des points triés par horodatage avec un token d’idempotence (évite replays réseau).</li>
+      <li><strong>Validation & dédoublonnage :</strong> schéma, bornes (vitesse/accuracy), ré-ordonnancement léger et suppression des doublons sur la clé <code>(shipment_id, ts)</code>.</li>
+      <li><strong>Stockage série temporelle :</strong> écriture append-only (partitions par jour/expédition) pour requêtes ETA/traces rapides.</li>
+      <li><strong>Évènements dérivés :</strong> détection d’entrée/sortie geofence et arrivée/départ d’arrêt &rarr; publication sur le bus pour <em>Execution</em>.</li>
+      <li><strong>Boucle ETA :</strong> recalcul d’ETA côté <em>Execution</em> et retour optionnel vers l’app (guidage, prochain arrêt).</li>
+    </ul>
+  </div>
 
-    <!-- State Machine -->
-    <section id="state" style="display:none">
-      <h2>5) State Machine — Shipment Lifecycle</h2>
-      <pre class="mermaid" data-rendered="0">
-stateDiagram-v2
+  <!-- State Machine — Shipment -->
+  <h2>5) State Machine — Shipment Lifecycle</h2>
+  <pre class="mermaid" data-rendered="0">stateDiagram-v2
   [*] --> PLANNED
   PLANNED --> ASSIGNED: dispatch_assign
   ASSIGNED --> IN_TRANSIT: driver_start
@@ -207,11 +671,900 @@ stateDiagram-v2
   PLANNED --> CANCELED: cancel
   ASSIGNED --> CANCELED: cancel
   note right of DELIVERED : POD is required before CLOSE
+</pre>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>États principaux :</strong> <em>PLANNED</em> (dans une tournée), <em>ASSIGNED</em> (chauffeur/véhicule connus), <em>IN_TRANSIT</em> (en route), <em>DELIVERED</em>, <em>CLOSED</em>.</li>
+      <li><strong>Règles clés :</strong> fermeture seulement après POD valide et contrôle de facturation. Les incidents ouvrent <em>EXCEPTION</em> avec workflow de résolution.</li>
+      <li><strong>Annulation :</strong> autorisée tant que la course n’a pas démarré (ou via gestion d’incident selon politique).</li>
+    </ul>
+  </div>
 
+  <!-- NEW: State — Order Lifecycle -->
+  <h2>State — Order Lifecycle</h2>
+  <pre class="mermaid" data-rendered="0">stateDiagram-v2
+  [*] --> S1
+  state "CREATED" as S1
+  state "VALIDATED" as S2
+  state "READY_TO_PLAN" as S3
+  state "CANCELED" as S4
+
+  S1 --> S2: validate ok
+  S1 --> S4: cancel
+  S2 --> S3: mark ready
+  S3 --> S4: cancel
+
+  note right of S3 : Emits event ready_to_plan
+</pre>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>CREATED :</strong> données reçues, validations basiques passées, références client enregistrées.</li>
+      <li><strong>VALIDATED :</strong> contraintes vérifiées (adresses, créneaux, gabarit/cargo, client actif).</li>
+      <li><strong>READY_TO_PLAN :</strong> l’ordre est admissible au solveur; émission d’un évènement vers l’optimiseur.</li>
+      <li><strong>CANCELED :</strong> annulation avant planification ou suite à un échec confirmé.</li>
+    </ul>
+  </div>
+
+  <!-- NEW: Sequence — Pricing & Quote -->
+  <h2>Sequence — Pricing & Quote</h2>
+  <pre class="mermaid" data-rendered="0">sequenceDiagram
+  autonumber
+  participant Client
+  participant Pricing
+  participant Geo
+  participant RateCards
+
+  Client->>Pricing: POST /pricing/quote
+  Pricing->>Geo: distance_matrix(waypoints, profile)
+  Geo-->>Pricing: distance_km, duration_min
+  Pricing->>RateCards: fetch rules
+  RateCards-->>Pricing: rules
+  Pricing-->>Client: 200 Quote(total, breakdown)
+</pre>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>Entrées :</strong> origine/destination(s), profil véhicule, devise souhaitée.</li>
+      <li><strong>Calcul :</strong> distances/temps depuis <em>Geo</em>, application des <em>RateCards</em> (règles : base, km, kg, accessorials), arrondi et taxes.</li>
+      <li><strong>Versionnement :</strong> le devis référence l’ID de la carte tarifaire et sa version effective pour audit.</li>
+      <li><strong>Performance :</strong> cache court sur matrices distances et résultats fréquents.</li>
+    </ul>
+  </div>
+
+  <!-- NEW: Sequence — Billing 3-Way Match -->
+  <h2>Sequence — Billing 3-Way Match</h2>
+  <pre class="mermaid" data-rendered="0">sequenceDiagram
+  autonumber
+  participant Billing
+  participant Contracts
+  participant Quotes
+  participant PODs
+  participant Client
+
+  Billing->>Contracts: get contract rates
+  Billing->>Quotes: get applied quote(shipment_id)
+  Billing->>PODs: verify POD document
+  Billing-->>Billing: match lines & detect diffs
+  Billing-->>Client: 200 match_result(status, diffs)
+</pre>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>Sources :</strong> contrat (tarifs contractuels), devis appliqué, POD final (preuve de livraison/quantités).</li>
+      <li><strong>Algorithme :</strong> rapprochement ligne à ligne, tolérances configurables, détection des écarts (surcoût, manquants, poids réels...).</li>
+      <li><strong>Résultats :</strong> <em>MATCHED</em> ou <em>DISPUTED</em> avec détails; workflow de contestation et corrections.</li>
+    </ul>
+  </div>
+
+  <!-- NEW: Flow — Webhooks Retry & DLQ -->
+  <h2>Flow — Webhooks Retry & Dead-Letter</h2>
+  <pre class="mermaid" data-rendered="0">flowchart LR
+  EVT[Event Bus] --> D1[Webhook Dispatcher]
+  D1 --> EP1[Subscriber Endpoint]
+  EP1 --> OK[Success]
+  EP1 --> RETRY{Retry window}
+  RETRY --> Q[Backoff Queue]
+  Q --> D1
+  RETRY --> DLQ[Dead Letter Queue]
+  DLQ --> OPS[Ops Alert]
+</pre>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>Sémantique :</strong> livraison <em>at-least-once</em> signée (HMAC) avec horodatage/nonce.</li>
+      <li><strong>Relances :</strong> politique d’exponentiel backoff avec <em>max-attempts</em> par abonnement.</li>
+      <li><strong>DLQ :</strong> les échecs finaux aboutissent en DLQ avec diagnostic; alerte Ops et possibilité de <em>replay</em>.</li>
+    </ul>
+  </div>
+
+  <!-- NEW: Flow — Observability -->
+  <h2>Flow — Observability</h2>
+  <pre class="mermaid" data-rendered="0">flowchart TB
+  APP[Services] --> LOG[Structured Logs]
+  APP --> MET[Metrics]
+  APP --> TRC[Traces]
+
+  LOG --> LOKI[Log Store]
+  MET --> PROM[Metrics DB]
+  TRC --> JAEG[Tracing]
+
+  LOKI --> GRAF[Dashboards]
+  PROM --> GRAF
+  JAEG --> GRAF
+</pre>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>Corrélation :</strong> <code>X-Request-Id</code> et <code>trace_id/span_id</code> propagés via API et files d’évènements.</li>
+      <li><strong>Métriques clés :</strong> taux de réussite webhooks, latence ETA, temps de planification, délais de facturation.</li>
+      <li><strong>Logs :</strong> JSON structuré, niveaux (info/warn/error), censure PII et rétention paramétrable.</li>
+    </ul>
+  </div>
+
+  <!-- NEW: Sequence — Tracking Idempotency -->
+  <h2>Sequence — Tracking Idempotency</h2>
+  <pre class="mermaid" data-rendered="0">sequenceDiagram
+  autonumber
+  participant DriverApp
+  participant Ingest
+  participant Cache
+  participant TSDB
+
+  DriverApp->>Ingest: POST /tracking/events (Idempotency-Key)
+  Ingest->>Cache: check key
+  alt not seen
+    Ingest->>TSDB: append events
+    Ingest->>Cache: store key (TTL)
+    Ingest-->>DriverApp: 202 Accepted
+  else duplicate
+    Ingest-->>DriverApp: 202 Accepted (duplicate ignored)
+  end
+</pre>
+  <div class="note fr" style="margin-top:10px; line-height:1.6">
+    <ul>
+      <li><strong>Clé idempotente :</strong> hash du lot (expédition, premier/dernier ts, count). TTL court dans le cache (ex. 15–30 min).</li>
+      <li><strong>Comportement :</strong> en double, on renvoie <code>202</code> sans réécrire ni réémettre les évènements.</li>
+      <li><strong>Résilience :</strong> support des replays réseau et pertes temporaires de connectivité mobile.</li>
+    </ul>
+  </div>
+
+</section>
+
+
+
+
+
+<section id="rbac" style="display:none">
+  <h2>Utilisateurs & Rôles (RBAC)</h2>
+
+  <!-- Diagramme Mermaid (illustration rôles ↔ modules) -->
+ <pre class="mermaid" data-rendered="0">flowchart TB
+  %% Rows: Top->Bottom. Each row: Left->Right (horizontal)
+
+  %% === Row 1: Roles (horizontal) ===
+  subgraph Roles["Roles"]
+    direction LR
+    A[ADMIN]
+    M[MANAGER]
+    D[DISPATCHER]
+    DR[DRIVER]
+    F[FINANCE]
+    C[CUSTOMER]
+  end
+
+  
+
+  %% === Row 2: Modules (horizontal) ===
+  subgraph Modules["Modules"]
+    direction LR
+    IDN[Identity]
+    ORD[Orders]
+    PLN[Planning]
+    DSP[Dispatch]
+    EXE[Execution]
+    TRK[Tracking]
+    DOCS[Docs]
+    PRC[Pricing]
+    BIL[Billing]
+    INTG[Integration]
+  end
+  
+  %% === Links (order matters for linkStyle indices) ===
+  %% ADMIN (0..4)
+  A --> IDN
+  A --> INTG
+  A --> ORD
+  A --> EXE
+  A --> BIL
+
+  %% MANAGER (5..11)
+  M --> ORD
+  M --> PLN
+  M --> DSP
+  M --> EXE
+  M --> DOCS
+  M --> PRC
+  M --> BIL
+
+  %% DISPATCHER (12..15)
+  D --> ORD
+  D --> PLN
+  D --> DSP
+  D --> EXE
+
+  %% DRIVER (16..18)
+  DR --> EXE
+  DR --> TRK
+  DR --> DOCS
+
+  %% FINANCE (19..21)
+  F --> PRC
+  F --> BIL
+  F --> DOCS
+
+  %% CUSTOMER (22..24)
+  C --> ORD
+  C --> EXE
+  C --> DOCS
+
+  %% === Edge coloring per role ===
+  linkStyle 0,1,2,3,4 stroke:#60a5fa,stroke-width:2.5px,opacity:0.95
+  linkStyle 5,6,7,8,9,10,11 stroke:#34d399,stroke-width:2.5px,opacity:0.95
+  linkStyle 12,13,14,15 stroke:#fbbf24,stroke-width:2.5px,opacity:0.95
+  linkStyle 16,17,18 stroke:#f472b6,stroke-width:2.5px,opacity:0.95
+  linkStyle 19,20,21 stroke:#a78bfa,stroke-width:2.5px,opacity:0.95
+  linkStyle 22,23,24 stroke:#fb923c,stroke-width:2.5px,opacity:0.95
+
+  %% Match role node borders to color
+  style A stroke:#60a5fa,stroke-width:2px
+  style M stroke:#34d399,stroke-width:2px
+  style D stroke:#fbbf24,stroke-width:2px
+  style DR stroke:#f472b6,stroke-width:2px
+  style F stroke:#a78bfa,stroke-width:2px
+  style C stroke:#fb923c,stroke-width:2px
+</pre>
+
+
+
+
+
+  <div class="note fr" style="margin-top:12px; line-height:1.6">
+    <h3>ADMIN — Administrateur du tenant</h3>
+    <ul>
+      <li>Gestion des utilisateurs/rôles, MFA/SSO, suspension des comptes.</li>
+      <li>Clés API : création/rotation/suppression avec scopes et limites.</li>
+      <li>Paramétrage entreprise/filiales, sécurité et rétention.</li>
+      <li>Webhooks (retries, DLQ) et intégrations globales.</li>
+      <li>Contrôle complet sur données de base (Clients, Transporteurs, Flotte, Lieux, Zones...).</li>
+    </ul>
+
+    <h3>MANAGER — Responsable opérations</h3>
+    <ul>
+      <li>CRUD sur parties/lieux/flotte.</li>
+      <li>Création/édition/annulation des commandes, validation et « prêt à planifier ».</li>
+      <li>Lancement/acceptation des plans, replanification si besoin.</li>
+      <li>Validation du dispatch, suivi exécution & incidents, contrôle qualité des POD.</li>
+      <li>Démarrage facturation et revue des rapprochements.</li>
+    </ul>
+
+    <h3>DISPATCHER — Planificateur/Affectation</h3>
+    <ul>
+      <li>Préparer la commande pour la planification, accepter un plan simple.</li>
+      <li>Affecter les expéditions aux chauffeurs/véhicules et ajuster en journée.</li>
+      <li>Suivre l’avancement, mise à jour manuelle du statut au besoin, ouvrir un incident.</li>
+      <li>Consulter les POD et demander une recapture si défaut.</li>
+    </ul>
+
+    <h3>DRIVER — Chauffeur (app mobile)</h3>
+    <ul>
+      <li>Voir expéditions/arrêts du jour et leur séquence.</li>
+      <li>Démarrer tournée, enregistrer arrivée/départ, terminer livraison.</li>
+      <li>Envoyer GPS/heartbeat automatiquement, ajouter notes/incidents.</li>
+      <li>Capturer & téléverser POD (signature/photos/QR).</li>
+    </ul>
+
+    <h3>FINANCE — Finance/Comptabilité</h3>
+    <ul>
+      <li>Lecture/gestion des grilles tarifaires (selon politique) et devis.</li>
+      <li>Générer factures par période/partie, exécuter 3-Way Match et traiter écarts.</li>
+      <li>Accès aux POD nécessaires, export ERP, rapports d’aging.</li>
+    </ul>
+
+    <h3>CUSTOMER — Portail client</h3>
+    <ul>
+      <li>Créer ses commandes et suivre statut/ETA.</li>
+      <li>Recevoir notifications et télécharger POD/BOL de ses opérations.</li>
+      <li>Ouvrir un litige borné dans le temps et ajouter des remarques.</li>
+    </ul>
+  </div>
+
+  <!-- Matrice de changement d’état (expédition) -->
+  <h3 style="margin-top:18px">Matrice de changement d’état d’expédition</h3>
+  <div style="overflow:auto">
+    <table style="width:100%; border-collapse:collapse; border:1px solid var(--border)">
+      <thead>
+        <tr>
+          <th style="text-align:left; border:1px solid var(--border); padding:6px">Transition</th>
+          <th style="text-align:center; border:1px solid var(--border); padding:6px">DRIVER</th>
+          <th style="text-align:center; border:1px solid var(--border); padding:6px">DISPATCHER</th>
+          <th style="text-align:center; border:1px solid var(--border); padding:6px">MANAGER</th>
+          <th style="text-align:center; border:1px solid var(--border); padding:6px">FINANCE</th>
+          <th style="text-align:center; border:1px solid var(--border); padding:6px">ADMIN</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="padding:6px; border:1px solid var(--border)">PLANNED → ASSIGNED</td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+        </tr>
+        <tr>
+          <td style="padding:6px; border:1px solid var(--border)">ASSIGNED → IN_TRANSIT</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+        </tr>
+        <tr>
+          <td style="padding:6px; border:1px solid var(--border)">IN_TRANSIT → DELIVERED</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅ (avec POD)</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+        </tr>
+        <tr>
+          <td style="padding:6px; border:1px solid var(--border)">DELIVERED → CLOSED</td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+        </tr>
+        <tr>
+          <td style="padding:6px; border:1px solid var(--border)">Any → EXCEPTION</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅ (signalement)</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+        </tr>
+        <tr>
+          <td style="padding:6px; border:1px solid var(--border)">Any → CANCELED</td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)">✅ (avant départ)</td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+          <td style="text-align:center; border:1px solid var(--border)"></td>
+          <td style="text-align:center; border:1px solid var(--border)">✅</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Exemples de scopes d’API -->
+  <h3 style="margin-top:18px">Exemples de scopes d’API</h3>
+  <pre style="background:#0f162b; border-radius:10px; padding:10px; overflow:auto"><code>{
+  "ADMIN": ["*"],
+  "MANAGER": [
+    "identity:read",
+    "customers:rw","carriers:rw","vehicles:rw","drivers:rw",
+    "locations:rw","zones:rw",
+    "orders:rw","planning:rw","dispatch:rw","shipments:rw",
+    "tracking:read","docs:rw",
+    "pricing:read","ratecards:read","billing:read",
+    "webhooks:read"
+  ],
+  "DISPATCHER": [
+    "customers:read","carriers:read","vehicles:read","drivers:read",
+    "locations:read","zones:read",
+    "orders:rw","planning:rw","dispatch:rw","shipments:rw",
+    "tracking:read","docs:read"
+  ],
+  "DRIVER": [
+    "shipments:read:self",
+    "shipments:status:limited",
+    "tracking:write:self",
+    "docs:write:self"
+  ],
+  "FINANCE": [
+    "pricing:read","ratecards:rw",
+    "billing:rw","reconciliation:rw",
+    "docs:read","shipments:read","orders:read"
+  ],
+  "CUSTOMER": [
+    "orders:rw:self",
+    "shipments:read:self",
+    "docs:read:self",
+    "pricing:read:self"
+  ]
+}</code></pre>
+
+  <div class="note fr" style="margin-top:10px">
+    <ul>
+      <li><strong>Moindre privilège :</strong> attribuer le minimum nécessaire à chaque rôle.</li>
+      <li><strong>AuditLog :</strong> toute modification manuelle de statut ou de POD doit être tracée.</li>
+      <li><strong>Data scoping :</strong> toutes les requêtes sont filtrées par <code>company_id</code> ; pour <em>CUSTOMER/DRIVER</em>, filtrer aussi par partie/affectations personnelles.</li>
+    </ul>
+  </div>
+</section>
+
+
+
+
+
+
+
+    <!-- NEW: ERD — Core Entities -->
+    <section id="erd-core" style="display:none">
+      <h2>ERD — Core Entities</h2>
+<pre class="mermaid" data-rendered="0">
+classDiagram
+direction TB
+
+%% ===== Foundation & Identity =====
+class Company{
+  +id: string
+  +name: string
+  +legal_info: string
+  +settings_json: string
+}
+class Branch{
+  +id: string
+  +company_id: string
+  +name: string
+  +timezone: string
+  +address: string
+}
+class User{
+  +id: string
+  +company_id: string
+  +email: string
+  +role: string
+  +locale: string
+  +mfa_enabled: bool
+}
+
+Company -- Branch : 1..*
+User -- Company : *..1
+Branch -- Company : *..1
+
+%% ===== Parties =====
+class Party{
+  +id: string
+  +company_id: string
+  +name: string
+  +contacts: string
+  +tax_id: string
+  +billing_terms: string
+}
+class Customer{
+  +party_id: string
+  +sla_profile: string
+  +account_manager: string
+}
+class Carrier{
+  +party_id: string
+  +scac_code: string
+  +insurance: string
+  +rating: int
+}
+Party <|-- Customer
+Party <|-- Carrier
+Party -- Company : *..1
+
+%% ===== Pricing =====
+class Contract{
+  +id: string
+  +party_id: string
+  +rate_card_id: string
+  +terms: string
+  +effective_from: datetime
+  +effective_to: datetime
+}
+class RateCard{
+  +id: string
+  +company_id: string
+  +name: string
+  +currency: string
+  +scope: string
+  +effective_from: datetime
+  +effective_to: datetime
+}
+class RateRule{
+  +id: string
+  +rate_card_id: string
+  +condition_json: string
+  +calc_base: number
+  +calc_per_km: number
+  +calc_per_kg: number
+  +accessorials: string
+}
+Contract -- RateCard : *..1
+Contract -- Party : *..1
+RateCard -- Company : *..1
+RateRule -- RateCard : *..1
+
+%% ===== Geo =====
+class Location{
+  +id: string
+  +company_id: string
+  +name: string
+  +address: string
+  +geom_point: string
+  +accuracy_m: number
+  +type: string
+}
+class Zone{
+  +id: string
+  +company_id: string
+  +name: string
+  +polygon: string
+}
+class Geofence{
+  +id: string
+  +location_id: string
+  +radius_m: number
+  +polygon: string
+}
+Location -- Company : *..1
+Zone -- Company : *..1
+Location -- Zone : *..0..1
+Geofence -- Location : *..1
+
+%% ===== Fleet =====
+class Vehicle{
+  +id: string
+  +carrier_id: string
+  +plate: string
+  +type: string
+  +capacity_weight: number
+  +capacity_volume: number
+  +skills: string
+  +current_location: string
+}
+class Driver{
+  +id: string
+  +carrier_id: string
+  +user_id: string
+  +license_no: string
+  +skills: string
+  +phone: string
+}
+class Assignment{
+  +driver_id: string
+  +vehicle_id: string
+  +shift_start: datetime
+  +shift_end: datetime
+}
+Vehicle -- Carrier : *..1
+Driver -- Carrier : *..1
+Driver -- User : *..0..1
+Assignment -- Driver : *..1
+Assignment -- Vehicle : *..1
+
+%% ===== Orders =====
+class Order{
+  +id: string
+  +company_id: string
+  +customer_id: string
+  +references: string
+  +pickup_location: string
+  +dropoff_location: string
+  +time_window: string
+  +cargo: string
+  +status: string
+}
+class OrderLine{
+  +id: string
+  +order_id: string
+  +sku: string
+  +qty: number
+  +weight: number
+  +volume: number
+}
+Order -- Customer : *..1
+Order -- Company : *..1
+OrderLine -- Order : *..1
+
+%% ===== Execution / Planning =====
+class Shipment{
+  +id: string
+  +company_id: string
+  +order_id: string
+  +carrier_id: string
+  +vehicle_id: string
+  +code: string
+  +status: string
+  +planned_start: datetime
+  +planned_end: datetime
+  +cost_estimate: number
+  +distance_km: number
+  +duration_min: int
+}
+class Stop{
+  +id: string
+  +shipment_id: string
+  +seq: int
+  +type: string
+  +location_id: string
+  +time_window: string
+  +service_min: int
+  +eta: datetime
+  +ata: datetime
+  +status: string
+}
+class RoutePlan{
+  +id: string
+  +company_id: string
+  +driver_id: string
+  +vehicle_id: string
+  +service_date: date
+  +tasks_json: string
+  +metrics: string
+}
+class RouteTask{
+  +id: string
+  +route_plan_id: string
+  +stop_id: string
+  +seq: int
+  +instruction: string
+  +eta: datetime
+}
+Shipment -- Order : *..0..1
+Shipment -- Carrier : *..0..1
+Shipment -- Vehicle : *..0..1
+Stop -- Shipment : *..1
+Stop -- Location : *..1
+RoutePlan -- Company : *..1
+RoutePlan -- Driver : *..0..1
+RoutePlan -- Vehicle : *..0..1
+RouteTask -- RoutePlan : *..1
+RouteTask -- Stop : *..1
+
+%% ===== Telemetry / Ops =====
+class TrackingEvent{
+  +id: string
+  +shipment_id: string
+  +driver_id: string
+  +vehicle_id: string
+  +ts: datetime
+  +position: string
+  +speed_kph: number
+  +event: string
+  +source: string
+  +accuracy_m: number
+  +battery: number
+  +meta: string
+}
+class Exception{
+  +id: string
+  +shipment_id: string
+  +type: string
+  +severity: string
+  +raised_at: datetime
+  +resolved_at: datetime
+  +assignee: string
+  +notes: string
+  +status: string
+}
+TrackingEvent -- Shipment : *..1
+Exception -- Shipment : *..1
+
+%% ===== Docs =====
+class Document{
+  +id: string
+  +company_id: string
+  +owner_type: string
+  +owner_id: string
+  +doc_type: string
+  +mime: string
+  +size: int
+  +storage_url: string
+  +checksum: string
+  +created_by: string
+}
+class PODDocument{
+  +document_id: string
+  +signature_svg: string
+  +photos: string
+  +receiver_name: string
+  +receiver_note: string
+  +verified_by_qr: bool
+}
+Document -- Company : *..1
+Document <|-- PODDocument
+Document -- Shipment : *..0..1
+Document -- Stop : *..0..1
+Document -- Order : *..0..1
+
+%% ===== Pricing Results & Billing =====
+class PricingResult{
+  +id: string
+  +shipment_id: string
+  +currency: string
+  +total: number
+  +breakdown: string
+}
+PricingResult -- Shipment : *..1
+
+class Invoice{
+  +id: string
+  +party_id: string
+  +period_from: date
+  +period_to: date
+  +currency: string
+  +amount: number
+  +status: string
+}
+class InvoiceLine{
+  +id: string
+  +invoice_id: string
+  +shipment_id: string
+  +description: string
+  +qty: number
+  +unit_price: number
+  +amount: number
+}
+class Reconciliation{
+  +id: string
+  +invoice_id: string
+  +shipment_id: string
+  +status: string
+  +diffs_json: string
+}
+Invoice -- Party : *..1
+InvoiceLine -- Invoice : *..1
+InvoiceLine -- Shipment : *..0..1
+Reconciliation -- Invoice : *..1
+Reconciliation -- Shipment : *..1
+
+%% ===== Integration & Audit =====
+class ApiKey{
+  +id: string
+  +company_id: string
+  +name: string
+  +scopes: string
+  +rate_limit: int
+  +active: bool
+}
+class WebhookSubscription{
+  +id: string
+  +company_id: string
+  +url: string
+  +events: string
+  +secret: string
+  +retry_policy: string
+}
+class EDIBatch{
+  +id: string
+  +company_id: string
+  +direction: string
+  +type: string
+  +status: string
+  +error_report: string
+}
+class AuditLog{
+  +id: string
+  +company_id: string
+  +actor_id: string
+  +entity_type: string
+  +entity_id: string
+  +action: string
+  +before_json: string
+  +after_json: string
+  +ts: datetime
+}
+ApiKey -- Company : *..1
+WebhookSubscription -- Company : *..1
+EDIBatch -- Company : *..1
+AuditLog -- Company : *..1
+AuditLog -- User : *..0..1
 
 </pre>
+<!-- Dictionnaire fonctionnel des entités TMS -->
+
+<h3>1) Company</h3>
+<p>Représente le locataire (tenant) du système et cadre la gouvernance globale : isolation des données, politiques de conformité, paramètres globaux, limites d’usage et identité d’entreprise. Sert de périmètre de référence pour l’authentification, la facturation et les intégrations.</p>
+
+<h3>2) Branch</h3>
+<p>Unité opérationnelle rattachée à la société. Permet d’adapter horaires, capacités et rapports à un contexte local (zone, fuseau, adresse) et de piloter la performance par site.</p>
+
+<h3>3) User</h3>
+<p>Compte d’identité pour accéder au TMS. Porte le rôle et les autorisations, sert d’« acteur » dans les journaux d’audit et personnalise l’expérience (langue, préférences). Base du contrôle d’accès (RBAC, MFA, SSO).</p>
+
+<h3>4) Party (abstrait)</h3>
+<p>Modèle commun des partenaires commerciaux. Uniformise la gestion des tiers (clients, transporteurs) et facilite l’application cohérente des conditions commerciales et des politiques de facturation.</p>
+
+<h3>5) Customer</h3>
+<p>Partie commanditaire (expéditeur/destinataire) à l’origine de la demande de transport. Supporte la définition d’attentes (SLA), la mesure de satisfaction et l’analyse de rentabilité client.</p>
+
+<h3>6) Carrier</h3>
+<p>Prestataire de transport et source de capacité. Couvre l’habilitation, la conformité et l’évaluation de la performance, et permet d’orchestrer l’allocation de ressources (flotte, chauffeurs).</p>
+
+<h3>7) Contract</h3>
+<p>Accord tarifaire structurant la relation économique avec un tiers sur une période donnée. Sert de référence pour l’application des prix, la résolution des litiges et la traçabilité commerciale.</p>
+
+<h3>8) RateCard</h3>
+<p>Catalogue tarifaire réutilisable (monnaie, périmètre, règles). Alimente le moteur de pricing et permet la gestion d’éditions dans le temps sans perdre l’historique.</p>
+
+<h3>9) RateRule</h3>
+<p>Granule de tarification (condition + calcul). Autorise un pricing modulable, testable et maintenable sans modifier l’architecture applicative.</p>
+
+<h3>10) Location</h3>
+<p>Point géographique exploitable pour planifier, exécuter et analyser. Support des géocodages, calculs de distance/ETA et rapprochements d’arrivée réelle.</p>
+
+<h3>11) Zone</h3>
+<p>Zone d’exploitation ou de tarification. Permet d’appliquer politiques et analyses par périmètre (urbain/périurbain, régions), et d’optimiser couverture et coûts.</p>
+
+<h3>12) Geofence</h3>
+<p>Périmètre d’entrée/sortie autour d’un site. Déclenche automatiquement des événements (arrivée/départ), fiabilise l’ETA et sert d’assise au contrôle d’adhérence aux fenêtres temporelles.</p>
+
+<h3>13) Vehicle</h3>
+<p>Actif de flotte matérialisant la capacité de transport. Porte les contraintes et aptitudes opérationnelles et alimente la sélection des ressources, la sécurité et la conformité.</p>
+
+<h3>14) Driver</h3>
+<p>Ressource humaine exécutant la mission. Permet d’aligner planification et compétences disponibles, assure traçabilité, sécurité et communication sur le terrain.</p>
+
+<h3>15) Assignment</h3>
+<p>Planification d’une équipe Chauffeur↔Véhicule (shift). Évite conflits d’affectation et établit une responsabilité temporelle claire, utile pour le suivi et l’investigation.</p>
+
+<h3>16) Order</h3>
+<p>Intention commerciale de transport (demande). Point d’ancrage de bout en bout : de la saisie et validation jusqu’à la planification, l’exécution et la clôture.</p>
+
+<h3>17) OrderLine</h3>
+<p>Détail de contenu de la commande. Améliore le groupage, la précision de la planification et le calcul des coûts, et prépare la documentation logistique.</p>
+
+<h3>18) Shipment</h3>
+<p>Unité opérationnelle issue de la planification : le trajet réellement exécuté. Conteneur de la performance, des coûts, des documents et des statuts pour reporting et facturation.</p>
+
+<h3>19) Stop</h3>
+<p>Étape élémentaire d’une expédition (collecte, livraison, etc.). Cadence l’exécution et permet de mesurer arrivée réelle, temps de service et écarts au plus fin.</p>
+
+<h3>20) RoutePlan</h3>
+<p>Plan d’exécution journalier pour un binôme chauffeur/véhicule. Agrège tâches et estimations (distance, temps, coût) pour servir de contrat entre planification et terrain.</p>
+
+<h3>21) RouteTask</h3>
+<p>Instruction concrète à réaliser dans le plan. Transforme la stratégie de tournée en actions opérables, et synchronise applications terrain et système.</p>
+
+<h3>22) TrackingEvent</h3>
+<p>Flux télématique (GPS) et événements d’état au fil du temps. Alimente le suivi temps réel, le recalage d’ETA, la détection précoce d’incidents et le dossier de preuve.</p>
+
+<h3>23) Exception</h3>
+<p>Journal des écarts opérationnels (panne, refus, fermeture…). Structure le cycle de traitement, capitalise le contexte et mesure l’impact sur la promesse de service.</p>
+
+<h3>24) Document</h3>
+<p>Dépôt des pièces numériques rattachées à l’exécution (POD, BOL, étiquettes, photos). Garantit conservation, vérifiabilité et disponibilité pour audit et qualité.</p>
+
+<h3>25) POD (as Document)</h3>
+<p>Preuve de livraison. Pièce déterminante pour valider l’achèvement, résoudre les litiges et automatiser le passage vers la facturation.</p>
+
+<h3>26) PricingResult / Quote</h3>
+<p>Résultat de tarification d’une expédition. Apporte transparence avant/après exécution, sert de base à la rentabilité et fige la référence pour le financier.</p>
+
+<h3>27) Invoice / Bill</h3>
+<p>Document financier officiel de facturation/paie. Reflète le revenu ou le coût, et nourrit recouvrement, ageing et reporting financier.</p>
+
+<h3>28) InvoiceLine</h3>
+<p>Détail analytique d’une facture. Facilite le contrôle, la fiscalité/annexes et les analyses fines des composantes de coût.</p>
+
+<h3>29) Reconciliation</h3>
+<p>Rapprochement « trois voies » entre accord, tarification appliquée et preuve de livraison. Ordonne le traitement des écarts et formalise la décision (accepter/contester).</p>
+
+<h3>30) ApiKey</h3>
+<p>Crédentiel pour intégrations programmatiques. Encadre la portée d’accès, la rotation et les limites d’usage pour exposer le TMS en toute sécurité.</p>
+
+<h3>31) WebhookSubscription</h3>
+<p>Mécanisme d’événements sortants vers systèmes tiers. Permet une intégration réactive (near real-time) avec signature et politique de retries.</p>
+
+<h3>32) EDIBatch</h3>
+<p>Lots d’échanges EDI entrants/sortants. Connecte le TMS aux SI traditionnels selon les standards de l’industrie, avec visibilité sur les erreurs.</p>
+
+<h3>33) AuditLog</h3>
+<p>Traçabilité immuable des opérations sensibles. Apporte transparence, responsabilité et conformité, et sert d’assise aux investigations et audits.</p>
+
     </section>
   </main>
+</div>
 
   <script>
     // Respect system theme on first load

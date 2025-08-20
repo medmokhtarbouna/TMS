@@ -29,6 +29,100 @@
   </style>
 </head>
 <body>
+
+ <!-- NAVBAR (opaque) -->
+<nav class="navbar">
+  <div class="nav-wrap">
+    <a class="nav-brand" href="../index.html" aria-label="Accueil TMS Docs">TMS Docs</a>
+
+    <button class="nav-toggle" aria-label="Ouvrir le menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+
+    <ul class="nav-links">
+      <li><a href="../Services/services.html">Structure / Architecture</a></li>
+      <li><a href="#">Entités (ERD)</a></li>
+      <li><a href="../APIs-Docs/swagger.html">Documentation API</a></li>
+      <li><a href="../Cahier-des-charges/cahier-des-charges.html">Cahier des charges</a></li>
+    </ul>
+  </div>
+</nav>
+
+<style>
+  :root{
+    --bg:#0b1020;--card:#10172a;--ink:#e8eefc;--muted:#9ad1ff;--border:#1f2a44;
+  }
+  /* Barre de navigation opaque */
+  .navbar{
+    position:sticky; top:0; z-index:1000;
+    background: var(--card);
+    border-bottom:1px solid var(--border);
+    box-shadow:0 6px 20px rgba(0,0,0,.35);
+  }
+  .nav-wrap{
+    max-width:1200px; margin:0 auto; padding:10px 14px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .nav-brand{
+    font-weight:700; color:var(--ink); letter-spacing:.2px; font-size:18px;
+  }
+  .nav-links{
+    list-style:none; margin:0; padding:0; display:flex; gap:10px; align-items:center;
+  }
+  .nav-links a{
+    display:block; padding:8px 12px; border:1px solid transparent; border-radius:10px;
+    color:var(--ink); text-decoration:none; font-size:14px;
+  }
+  .nav-links a:hover{ background:#0f162b; border-color:var(--border); }
+  .nav-links a.active{
+    outline:2px solid #385a9f; background:#0f162b; border-color:#2a3f66;
+  }
+
+  /* Toggle (mobile) */
+  .nav-toggle{
+    display:none; background:transparent; border:1px solid var(--border);
+    border-radius:10px; padding:8px; cursor:pointer;
+  }
+  .nav-toggle span{
+    display:block; width:20px; height:2px; background:var(--ink); margin:4px 0;
+  }
+
+  /* Responsive */
+  @media (max-width:820px){
+    .nav-toggle{ display:block; }
+    .nav-links{
+      position:fixed; right:10px; left:10px; top:58px;
+      background:var(--card); border:1px solid var(--border); border-radius:12px;
+      padding:8px; display:none; flex-direction:column; gap:6px;
+      box-shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    .nav-links.show{ display:flex; }
+    .nav-links a{ width:100%; }
+  }
+</style>
+
+<script>
+  // Ouvrir/fermer le menu mobile
+  const btn = document.querySelector('.nav-toggle');
+  const list = document.querySelector('.nav-links');
+  if(btn && list){
+    btn.addEventListener('click', ()=>{
+      const open = list.classList.toggle('show');
+      btn.setAttribute('aria-expanded', open?'true':'false');
+    });
+  }
+
+  // Marquer le lien actif selon l’URL
+  (function markActive(){
+    const here = location.pathname.split('/').pop().toLowerCase() || 'index.html';
+    document.querySelectorAll('.nav-links a').forEach(a=>{
+      const href = (a.getAttribute('href')||'').toLowerCase();
+      if(href.endsWith(here)) a.classList.add('active');
+    });
+  })();
+</script>
+
+
   <header>
     <strong>TMS Domain Model — ER Diagram</strong>
   </header>

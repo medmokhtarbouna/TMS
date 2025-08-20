@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TMS — Portail de documentation</title>
+  <style>
+    :root{
+      --bg:#0b1020;--card:#10172a;--ink:#e8eefc;--muted:#9ad1ff;--border:#1f2a44;
+      --accent:#7dd3fc;--ok:#34d399;--warn:#fbbf24;--violet:#a78bfa;--rose:#f472b6;
+    }
+    *{box-sizing:border-box}
+    body{font-family:system-ui,'Segoe UI',Tahoma,Arial,'Noto Sans',sans-serif;margin:24px;background:var(--bg);color:var(--ink)}
+    a{color:var(--muted);text-decoration:none}
+    a:hover{opacity:.9}
+    header.hero{
+      background:linear-gradient(135deg, rgba(125,211,252,.15), rgba(167,139,250,.12));
+      border:1px solid var(--border); border-radius:16px; padding:22px 18px; margin-bottom:16px;
+      box-shadow:0 10px 30px rgba(0,0,0,.25)
+    }
+    h1{margin:0 0 6px; font-size:28px}
+    .sub{opacity:.9; font-size:14px}
+    .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center}
+    button{background:#142341;color:var(--ink);border:1px solid #263a61;padding:8px 12px;border-radius:10px;cursor:pointer}
+    button:hover{background:#1a2b4a}
+    .badge{display:inline-block; padding:2px 8px; border:1px solid var(--border); border-radius:99px; font-size:12px; opacity:.9}
+    .layout{display:grid; grid-template-columns: 1fr; gap:14px}
+    @media(min-width:900px){ .layout{ grid-template-columns: 1.1fr .9fr } }
+    .card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:0 6px 20px rgba(0,0,0,.25)}
+    .grid{display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:12px}
+    .tile{background:#0f162b; border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:8px; min-height:148px}
+    .tile h3{margin:0; display:flex; align-items:center; gap:8px; font-size:16px}
+    .tile p{margin:0; opacity:.9; font-size:13px; line-height:1.5}
+    .tile .go{margin-top:auto; font-size:13px; color:#b9d6ff}
+    .ok{border-color:#1f4739;background:rgba(52,211,153,.08)}
+    .muted{opacity:.85}
+    .list li{margin:4px 0}
+    .search{display:flex; gap:8px; margin:10px 0}
+    .search input{flex:1; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:#0f162b; color:var(--ink)}
+    footer{opacity:.8; font-size:12px; margin-top:16px}
+  </style>
+</head>
+<body>
+
+  <!-- HERO -->
+  <header class="hero">
+    <h1>Portail de documentation TMS</h1>
+    <div class="sub">
+      Accédez rapidement à la <strong>Structure/Architecture</strong>, au <strong>Modèle de données (Entités/ERD)</strong>,
+      à la <strong>Documentation API</strong> et au <strong>Cahier des charges</strong>, plus des sections utiles
+      (RBAC, Scénarios, Intégrations, Pricing/Billing, Observabilité).
+    </div>
+    <!-- <div class="toolbar"> -->
+      <!-- <button onclick="toggleTheme()">Basculer le thème</button>
+      <button onclick="location.reload()">Recharger</button> -->
+      <!-- <span class="badge">Dernière mise à jour : <span id="lu"></span></span> -->
+    <!-- </div> -->
+  </header>
+
+  <div class="layout">
+    <!-- Colonne gauche : cartes principales -->
+    <section class="card">
+      <h2 style="margin-top:0">Sections principales</h2>
+
+      <div class="search">
+        <input id="q" type="search" placeholder="Rechercher une section… (Structure, ERD, API, Cahier…)" oninput="filterTiles()">
+      </div>
+
+      <div class="grid" id="tiles">
+        <!-- Structure / Architecture -->
+        <a class="tile" href="./Services/services.html" data-k="structure architecture diagrammes mermaid contexte conteneurs services sequences etats rbac">
+          <h3><!-- 🏗️  -->Structure / Architecture</h3>
+          <p>Diagrammes Mermaid : Contexte, Conteneurs/Services, Séquences, États, RBAC, Observabilité.</p>
+          <span class="go">Ouvrir la page →</span>
+        </a>
+
+        <!-- Entités / ERD -->
+        <a class="tile" href="./Models/models.html" data-k="entites erd data model tables modele donnees company parties orders shipments billing integration">
+          <h3><!-- 🧩  -->Entités (ERD)</h3>
+          <p>Vue d’ensemble du modèle de données (Company, Parties, Orders, Shipments, Billing, Intégration…).</p>
+          <span class="go">Voir le modèle →</span>
+        </a>
+
+        <!-- API Documentation -->
+        <a class="tile" href="./APIs-Docs/swagger.html" data-k="api openapi swagger redoc endpoints rest webhooks pricing planning dispatch billing">
+          <h3><!-- 🧭  -->Documentation API</h3>
+          <p>Spécification OpenAPI 3.0.3 : identité, parties, geo, orders, planning, execution, tracking, docs, pricing, billing, webhooks.</p>
+          <span class="badge ok">OpenAPI v1.0.1</span>
+          <span class="go">Consulter l’API →</span>
+        </a>
+
+        <!-- Cahier des charges -->
+        <a class="tile" href="./Cahier-des-charges/cahier-des-charges.html" data-k="cahier des charges exigences fonctionnelles non fonctionnelles use cases sla securite performance">
+          <h3><!-- 📐  -->Cahier des charges</h3>
+          <p>Exigences fonctionnelles & non-fonctionnelles, SLA, sécurité, performance, disponibilité, user stories.</p>
+          <span class="go">Ouvrir le cahier →</span>
+        </a>
+
+        <!-- RBAC / Sécurité -->
+        <!-- <a class="tile" href="rbac.html" data-k="rbac roles permissions security scopes api keys oauth oidc matrice transitions">
+          <h3>🔐 RBAC & Sécurité</h3>
+          <p>Rôles, permissions, scopes API, matrice de transitions de statut, bonnes pratiques de moindre privilège.</p>
+          <span class="go">Accéder à RBAC →</span>
+        </a> -->
+
+        <!-- Scénarios -->
+        <!-- <a class="tile" href="scenarios.html" data-k="scenarios parcours client workflows sequence du devis a la livraison">
+          <h3>🎯 Scénarios & Parcours</h3>
+          <p>De la commande au POD : scénarios complets avec diagrammes séquentiels et remarques opérationnelles.</p>
+          <span class="go">Parcourir les scénarios →</span>
+        </a> -->
+
+        <!-- Intégrations -->
+        <!-- <a class="tile" href="integrations.html" data-k="integrations webhooks edi dispatcher retry dlq hmac">
+          <h3>🔌 Intégrations & Webhooks</h3>
+          <p>Abonnements, politique de retry, DLQ, exemples de payloads, signature HMAC, EDI (X12/EDIFACT).</p>
+          <span class="go">Voir les intégrations →</span>
+        </a> -->
+
+        <!-- Pricing / Billing -->
+        <!-- <a class="tile" href="pricing-billing.html" data-k="pricing quote rate cards billing invoices reconciliation three way match">
+          <h3>💰 Pricing & Billing</h3>
+          <p>Cartes tarifaires, règles de prix, devis, facturation et rapprochement 3-voies, gestion des écarts.</p>
+          <span class="go">Ouvrir Pricing/Billing →</span>
+        </a> -->
+
+        <!-- Observabilité -->
+        <!-- <a class="tile" href="observabilite.html" data-k="observabilite logs metrics traces grafana loki prometheus jaeger">
+          <h3>📊 Observabilité</h3>
+          <p>Logs structurés, métriques clés, tracing distribué, tableaux de bord (Grafana/Loki/Prometheus/Jaeger).</p>
+          <span class="go">Aller à l’observabilité →</span>
+        </a> -->
+
+        <!-- Téléchargements -->
+        <!-- <a class="tile" href="downloads.html" data-k="telechargements openapi yaml json postman exemples schemas svg">
+          <h3>⬇️ Téléchargements</h3>
+          <p>OpenAPI (YAML/JSON), collections Postman, exemples JSON, diagrammes SVG.</p>
+          <span class="go">Accéder aux fichiers →</span>
+        </a> -->
+      </div>
+    </section>
+
+    <!-- Colonne droite : à propos + liens rapides -->
+    <aside class="card">
+      <h2 style="margin-top:0">À propos du contenu</h2>
+      <ul class="list">
+        <li>Architecture du système (Contexte/Conteneurs/Séquences/États) rendue avec <span class="badge">Mermaid</span>.</li>
+        <li>Descriptions détaillées des entités (ERD) et du rôle de chaque table dans l’écosystème TMS.</li>
+        <li>Référence des API (OpenAPI 3.0.3) par domaine : Identity, Parties, Orders, Planning, Dispatch, Execution, Tracking, Geo, Docs, Pricing, Billing, Webhooks.</li>
+        <li>Matrice d’autorisations (RBAC), scopes pour clés API et recommandations de sécurité.</li>
+        <li>Scénarios bout-en-bout, intégrations (webhooks/EDI), observabilité et procédures d’exploitation.</li>
+      </ul>
+
+      <!-- <h3>Liens rapides</h3>
+      <div class="grid">
+        <a class="tile" href="architecture.html#ctx"><h3>🗺️ Contexte</h3><p>Vue d’ensemble des systèmes.</p></a>
+        <a class="tile" href="architecture.html#cnt"><h3>🧱 Conteneurs</h3><p>Core / Edge / Data Stores.</p></a>
+        <a class="tile" href="architecture.html#seq1"><h3>📦 Séquences</h3><p>Commande → POD.</p></a>
+        <a class="tile" href="rbac.html#matrix"><h3>🔁 Matrice RBAC</h3><p>Transitions autorisées.</p></a>
+      </div> -->
+
+      <h3>État de la version</h3>
+      <p class="muted">Schéma API : <strong>v1.0.1</strong> — Dates RFC-3339 UTC — Idempotency-Key pour les créations — Multi-tenant via <code>X-Company-Id</code>.</p>
+    </aside>
+  </div>
+
+  <footer>
+    © <span id="year"></span> TMS Docs — Thème sombre/clair — Page statique HTML/CSS/JS sans dépendances.
+  </footer>
+
+  <script>
+    // Dernière mise à jour + année
+    document.getElementById('lu').textContent = new Date().toLocaleString();
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Thème (sombre/clair) via variables CSS
+    if(!localStorage.getItem('theme')){
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      localStorage.setItem('theme', prefersDark ? 'dark' : 'light');
+    }
+    function applyTheme(t){
+      if(t==='light'){
+        document.documentElement.style.setProperty('--bg','#f7fbff');
+        document.documentElement.style.setProperty('--card','#ffffff');
+        document.documentElement.style.setProperty('--ink','#0b1020');
+        document.documentElement.style.setProperty('--border','#c9d7ee');
+      }else{
+        document.documentElement.style.setProperty('--bg','#0b1020');
+        document.documentElement.style.setProperty('--card','#10172a');
+        document.documentElement.style.setProperty('--ink','#e8eefc');
+        document.documentElement.style.setProperty('--border','#1f2a44');
+      }
+    }
+    function toggleTheme(){
+      const t = localStorage.getItem('theme')==='dark' ? 'light' : 'dark';
+      localStorage.setItem('theme', t);
+      applyTheme(t);
+    }
+    (function(){ applyTheme(localStorage.getItem('theme')); })();
+
+    // Filtrage des cartes
+    function filterTiles(){
+      const q = (document.getElementById('q').value || '').toLowerCase().trim();
+      document.querySelectorAll('#tiles .tile').forEach(tile=>{
+        const txt = (tile.textContent + ' ' + (tile.dataset.k||'')).toLowerCase();
+        tile.style.display = txt.includes(q) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>

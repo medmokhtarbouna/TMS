@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>TMS — Cahier des charges</title>
+  <style>
+    :root{
+      --bg:#0b1020;--card:#10172a;--ink:#e8eefc;--muted:#9ad1ff;--border:#1f2a44;
+      --accent:#7dd3fc;--ok:#34d399;--warn:#fbbf24;--violet:#a78bfa;--rose:#f472b6;
+    }
+    *{box-sizing:border-box}
+    body{font-family:system-ui,'Segoe UI',Tahoma,Arial,'Noto Sans',sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+    a{color:var(--muted);text-decoration:none}
+    h1,h2,h3{margin:0 0 10px}
+    code,kbd,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .container{max-width:1200px;margin:0 auto;padding:16px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+    .hero{margin:12px 0;padding:18px 16px;background:linear-gradient(135deg, rgba(125,211,252,.10), rgba(167,139,250,.10));border:1px solid var(--border)}
+    .muted{opacity:.85}
+    .layout{display:grid;grid-template-columns:1fr;gap:14px}
+    @media(min-width:980px){.layout{grid-template-columns:260px 1fr}}
+    aside.toc{position:sticky;top:72px;height:max-content}
+    .toc .box{padding:12px}
+    .toc h3{font-size:15px;margin-bottom:8px}
+    .toc a{display:block;padding:6px 8px;border-radius:8px;font-size:14px}
+    .toc a:hover{background:#0f162b}
+    .toc a.active{background:#0f162b;outline:2px solid #2a3f66}
+    .main{padding:0}
+    .section{padding:16px;border-top:1px solid var(--border)}
+    .section:first-child{border-top:0;border-radius:14px 14px 0 0}
+    .section:last-child{border-radius:0 0 14px 14px}
+    details{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:#0f162b;margin:10px 0}
+    details[open]{background:#101a34}
+    details summary{cursor:pointer;font-weight:600}
+    .row{display:grid;grid-template-columns:1fr;gap:10px}
+    @media(min-width:900px){.row{grid-template-columns:1fr 1fr}}
+    .pill{display:inline-block;padding:2px 8px;border:1px solid var(--border);border-radius:999px;font-size:12px;opacity:.95}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+    button{background:#142341;color:var(--ink);border:1px solid #263a61;padding:8px 12px;border-radius:10px;cursor:pointer}
+    button:hover{background:#1a2b4a}
+    .search{display:flex;gap:8px;margin:10px 0}
+    .search input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0f162b;color:var(--ink)}
+    table{width:100%;border-collapse:collapse;border:1px solid var(--border);margin:8px 0}
+    th,td{border:1px solid var(--border);padding:8px;vertical-align:top}
+    th{background:#0f162b;text-align:left}
+    .note{opacity:.9;line-height:1.6}
+    footer{opacity:.8;font-size:12px;margin:16px 0}
+    /* NAVBAR opaque */
+    .navbar{position:sticky;top:0;z-index:1000;background:var(--card);border-bottom:1px solid var(--border);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+    .nav-wrap{max-width:1200px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .nav-brand{font-weight:700;color:var(--ink);letter-spacing:.2px;font-size:18px}
+    .nav-links{list-style:none;margin:0;padding:0;display:flex;gap:10px;align-items:center}
+    .nav-links a{display:block;padding:8px 12px;border:1px solid transparent;border-radius:10px;color:var(--ink);text-decoration:none;font-size:14px}
+    .nav-links a:hover{background:#0f162b;border-color:var(--border)}
+    .nav-links a.active{outline:2px solid #385a9f;background:#0f162b;border-color:#2a3f66}
+    .nav-toggle{display:none;background:transparent;border:1px solid var(--border);border-radius:10px;padding:8px;cursor:pointer}
+    .nav-toggle span{display:block;width:20px;height:2px;background:var(--ink);margin:4px 0}
+    @media(max-width:820px){
+      .nav-toggle{display:block}
+      .nav-links{position:fixed;right:10px;left:10px;top:58px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px;display:none;flex-direction:column;gap:6px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+      .nav-links.show{display:flex}
+      .nav-links a{width:100%}
+    }
+    /* Highlight blocks */
+    .hl{background:#0f162b;border:1px dashed #2a3f66;border-radius:10px;padding:10px}
+  </style>
+</head>
+<body>
+
+  <!-- NAVBAR (opaque) -->
+<nav class="navbar">
+  <div class="nav-wrap">
+    <a class="nav-brand" href="../index.html" aria-label="Accueil TMS Docs">TMS Docs</a>
+
+    <button class="nav-toggle" aria-label="Ouvrir le menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+
+    <ul class="nav-links">
+      <li><a href="../Services/services.html">Structure / Architecture</a></li>
+      <li><a href="../Models/models.html">Entités (ERD)</a></li>
+      <li><a href="../APIs-Docs/swagger.html">Documentation API</a></li>
+      <li><a href="#">Cahier des charges</a></li>
+    </ul>
+  </div>
+</nav>
+
+<style>
+  :root{
+    --bg:#0b1020;--card:#10172a;--ink:#e8eefc;--muted:#9ad1ff;--border:#1f2a44;
+  }
+  /* Barre de navigation opaque */
+  .navbar{
+    position:sticky; top:0; z-index:1000;
+    background: var(--card);
+    border-bottom:1px solid var(--border);
+    box-shadow:0 6px 20px rgba(0,0,0,.35);
+  }
+  .nav-wrap{
+    max-width:1200px; margin:0 auto; padding:10px 14px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .nav-brand{
+    font-weight:700; color:var(--ink); letter-spacing:.2px; font-size:18px;
+  }
+  .nav-links{
+    list-style:none; margin:0; padding:0; display:flex; gap:10px; align-items:center;
+  }
+  .nav-links a{
+    display:block; padding:8px 12px; border:1px solid transparent; border-radius:10px;
+    color:var(--ink); text-decoration:none; font-size:14px;
+  }
+  .nav-links a:hover{ background:#0f162b; border-color:var(--border); }
+  .nav-links a.active{
+    outline:2px solid #385a9f; background:#0f162b; border-color:#2a3f66;
+  }
+
+  /* Toggle (mobile) */
+  .nav-toggle{
+    display:none; background:transparent; border:1px solid var(--border);
+    border-radius:10px; padding:8px; cursor:pointer;
+  }
+  .nav-toggle span{
+    display:block; width:20px; height:2px; background:var(--ink); margin:4px 0;
+  }
+
+  /* Responsive */
+  @media (max-width:820px){
+    .nav-toggle{ display:block; }
+    .nav-links{
+      position:fixed; right:10px; left:10px; top:58px;
+      background:var(--card); border:1px solid var(--border); border-radius:12px;
+      padding:8px; display:none; flex-direction:column; gap:6px;
+      box-shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    .nav-links.show{ display:flex; }
+    .nav-links a{ width:100%; }
+  }
+</style>
+
+  <!-- HERO -->
+  <div class="container">
+    <header class="hero card">
+      <h1>Cahier des charges — TMS</h1>
+      <p class="muted">Spécification fonctionnelle & non fonctionnelle, portée, personas, exigences, modèles, APIs, KPIs et critères d’acceptation.</p>
+      <div class="toolbar">
+        <button id="expandAll">Tout ouvrir</button>
+        <button id="collapseAll">Tout fermer</button>
+        <span class="pill">Dernière mise à jour : <span id="lu"></span></span>
+      </div>
+      <div class="search">
+        <input id="q" type="search" placeholder="Rechercher dans le cahier… (ex: planification, POD, KPI, sécurité)">
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- TOC -->
+      <aside class="toc">
+        <div class="box card">
+          <h3>Sommaire</h3>
+          <nav id="tocLinks">
+            <!-- Links generated by JS -->
+          </nav>
+        </div>
+      </aside>
+
+      <!-- MAIN -->
+      <main class="main card" id="content">
+
+        <!-- 1. Portée -->
+        <section class="section" id="scope">
+          <h2>1) Portée du projet (Scope) — Système de gestion du transport (TMS)</h2>
+
+          <details open>
+            <summary>Objectif général</summary>
+            <p>Transformer les opérations d’une société de logistique d’un mode manuel vers une plateforme TMS unifiée, couvrant l’ensemble du cycle de transport : <em>Commande → Planification → Exécution → Suivi → POD → Tarification & Facturation → Rapports</em>, avec scalabilité et intégration SI.</p>
+          </details>
+
+          <details>
+            <summary>Résultats & livrables</summary>
+            <ul>
+              <li>Console web d’exploitation + application mobile chauffeurs.</li>
+              <li>Portail clients (suivi, documents, tickets).</li>
+              <li>Moteur de planification/itinéraires (ETA) + gestion des exceptions.</li>
+              <li>POD (signature, photos, codes-barres/QR).</li>
+              <li>Tarification & facturation (Rate Cards, devis, rapprochement).</li>
+              <li>Intégrations ERP/WMS/GPS/Cartographie + EDI/Webhooks.</li>
+              <li>Tableaux de bord (KPIs) + entrepôt de rapports.</li>
+              <li>Documentation opérationnelle & API (OpenAPI).</li>
+            </ul>
+          </details>
+
+          <details>
+            <summary>Utilisateurs inclus dans le périmètre</summary>
+            <p>Responsable logistique, Dispatcheur/Planificateur, Chauffeur, Finance, Client B2B/B2C, IT/Intégration.</p>
+          </details>
+
+          <details>
+            <summary>Capacités fonctionnelles</summary>
+            <ol>
+              <li>Données de référence (Clients, Transporteurs, Véhicules, Chauffeurs, Sites, Zones, Tarifs).</li>
+              <li>Commandes & expéditions (création/import, fusion/split, multi-stops).</li>
+              <li>Planification & optimisation (capacités/compétences/TW, ETA).</li>
+              <li>Exécution & suivi (assignation, tracking GPS, statuts).</li>
+              <li>Gestion des exceptions (retard/panne, replanification partielle).</li>
+              <li>POD (signature, photos, notes, BOL/étiquettes).</li>
+              <li>Tarification & facturation (quotes, 3-way match).</li>
+              <li>Rapports & KPIs (OTIF, On-time, Cost/Stop, Utilization, Exceptions).</li>
+              <li>Intégrations (ERP/WMS/GPS/Carto, EDI/Webhooks/SFTP).</li>
+              <li>Administration & sécurité (RBAC, MFA/SSO, audit, rétention).</li>
+            </ol>
+          </details>
+
+          <details>
+            <summary>Hors périmètre (MVP)</summary>
+            <p>WMS complet, maintenance flotte, dédouanement avancé, marketplace transporteurs, tarification ML.</p>
+          </details>
+
+          <details>
+            <summary>Phasage</summary>
+            <ul>
+              <li><strong>MVP (8–12 semaines)</strong> : commandes/expéditions, planning de base, assignation, GPS, POD, live board, rapports de base, intégration ERP/WMS minimale, alertes exceptions.</li>
+              <li><strong>Phase 2 (90 jours)</strong> : pricing avancé & facturation, ETA/géofencing optimisés, portail clients, rapports financiers, EDI, alertes intelligentes.</li>
+              <li><strong>Phase 3</strong> : multimodal, appels d’offres, simulations, IA, intégrations additionnelles.</li>
+            </ul>
+          </details>
+
+          <details>
+            <summary>Données & migration</summary>
+            <ul>
+              <li>Migration 12 derniers mois (Clients/Sites/Commandes/Expéditions/Tarifs).</li>
+              <li>Rétention : tracking 12–24 mois, POD ≥ 5 ans.</li>
+              <li>Codification zones/entités stable ; multi-tenant.</li>
+            </ul>
+          </details>
+
+          <details>
+            <summary>Exigences non fonctionnelles (aperçu)</summary>
+            <ul>
+              <li>Disponibilité 99,9 %, latence API ≤ 300 ms, tracking ≤ 5 s.</li>
+              <li>Scalabilité 5k→50k expéditions/jour, sécurité RGPD, audit, DR (RPO ≤ 15 min, RTO ≤ 30 min).</li>
+            </ul>
+          </details>
+
+          <details>
+            <summary>KPIs & acceptation</summary>
+            <ul>
+              <li>100 % des nouvelles expéditions via le TMS sous 4 semaines.</li>
+              <li>Précision ETA ±10 min pour ≥ 85 % des tournées ; réduction ≥ 15 % des retards en 3 mois.</li>
+              <li>≥ 80 % rapprochements automatiques factures transporteurs.</li>
+            </ul>
+          </details>
+
+          <details>
+            <summary>Hypothèses & contraintes</summary>
+            <ul>
+              <li>Sources de données fiables disponibles.</li>
+              <li>Adoption et formation des équipes.</li>
+              <li>Accès/APIs des fournisseurs externes.</li>
+            </ul>
+          </details>
+        </section>
+
+        <!-- 2. Personas -->
+        <section class="section" id="personas">
+          <h2>2) Parties prenantes (Personas)</h2>
+          <div class="row">
+            <details><summary>Responsable logistique</summary>
+              <div class="note">Objectifs : OTIF, coût/arrêt ↓, utilisation ↑. Tâches : politiques de planif/prix, choix transporteurs, KPIs, exceptions majeures. KPIs : OTIF, Cost/Stop, Utilisation %, Empty-km %, Retards. Risques : vision fragmentée, hausse coûts. Appareil : Web.</div>
+            </details>
+            <details><summary>Planificateur/Dispatcheur</summary>
+              <div class="note">Objectifs : tournées efficaces, exceptions rapides, ETA précis. Tâches : créer/importer, regrouper, assigner, suivi live, replanifier. KPIs : temps de planif, on-time %, #exceptions, MTTR. Risques : GPS inexact, TW en conflit. Appareil : Web.</div>
+            </details>
+            <details><summary>Chauffeur</summary>
+              <div class="note">Objectifs : exécuter tournée à l’heure, POD clair. Tâches : recevoir itinéraire, navigation, statuts, POD. KPIs : respect tournée, dwell-time, qualité POD. Risques : réseau instable, changements live. Appareil : Mobile (offline).</div>
+            </details>
+            <details><summary>Comptabilité/Finance</summary>
+              <div class="note">Objectifs : tarification précise, rapprochement auto. Tâches : grilles, calculs, rapprochement, règlements, rapports. KPIs : % auto-match, délai clôture, écarts. Risques : données poids/distance. Appareil : Web.</div>
+            </details>
+            <details><summary>Responsable transporteurs</summary>
+              <div class="note">Objectifs : réseau fiable & compétitif. Tâches : contrats, évaluation performance. KPIs : SLA transporteurs, pannes/retards, coût/km. Appareil : Web.</div>
+            </details>
+            <details><summary>Client B2B (Portail)</summary>
+              <div class="note">Objectifs : suivi live, POD, moins d’appels. Tâches : suivi, télécharger POD/facture, réclamations. KPIs : on-time %, temps réponse, satisfaction. Accès : ses expéditions (token). Appareil : Web.</div>
+            </details>
+            <details><summary>Destinataire B2C (optionnel)</summary>
+              <div class="note">Objectifs : ETA précis, canal simple. Tâches : suivre lien, confirmer, note. Accès : lien tokenisé. Appareil : Mobile.</div>
+            </details>
+            <details><summary>IT/Intégration</summary>
+              <div class="note">Objectifs : intégrations stables & sûres. Tâches : clés, monitoring API/EDI, DLQ, migration. KPIs : disponibilité API, erreurs/million, temps batch. Appareil : Web + monitoring.</div>
+            </details>
+            <details><summary>Analyste BI</summary>
+              <div class="note">Objectifs : dashboards unifiés. Tâches : modéliser, rapports, tendances. KPIs : temps préparation, adoption, qualité. Appareil : Outils BI.</div>
+            </details>
+            <details><summary>COO / Direction</summary>
+              <div class="note">Objectifs : vision globale, comparaisons, décisions rapides. Tâches : tableau exécutif, valider politiques. KPIs : marge, satisfaction, croissance. Accès : lecture high-level.</div>
+            </details>
+          </div>
+        </section>
+
+        <!-- 3. Exigences fonctionnelles -->
+        <section class="section" id="fr">
+          <h2>3) Exigences fonctionnelles (MoSCoW)</h2>
+
+          <details open><summary>3.1 Données de Référence (Master Data)</summary>
+            <ul>
+              <li><strong>FR-001 (M)</strong> Gérer Customers/Carriers/Drivers/Vehicles/Depots + import CSV.</li>
+              <li><strong>FR-002 (M)</strong> Locations/Zones + géocodage + précision.</li>
+              <li><strong>FR-003 (S)</strong> Rate Cards/Contracts.</li>
+              <li><strong>FR-004 (S)</strong> SLA par client/zone.</li>
+              <li><em>Acceptation</em> : CRUD + import 5k lignes ≤ 2 min avec rapport erreurs.</li>
+            </ul>
+          </details>
+
+          <details><summary>3.2 Commandes → Expéditions</summary>
+            <ul>
+              <li><strong>FR-020 (M)</strong> Créer Order manuellement/CSV/API (TW, poids/volume, remarques).</li>
+              <li><strong>FR-021 (M)</strong> Vérification conflits avant enregistrement.</li>
+              <li><strong>FR-022 (M)</strong> Conversion Orders→Shipments (1→N / N→1).</li>
+              <li><strong>FR-023 (S)</strong> EDI batch.</li>
+            </ul>
+          </details>
+
+          <details><summary>3.3 Planification & Optimisation</summary>
+            <ul>
+              <li><strong>FR-040 (M)</strong> Générer Route Plans (capacités & TW).</li>
+              <li><strong>FR-041 (M)</strong> ETA/Distance par arrêt + coût/temps plan.</li>
+              <li><strong>FR-042 (M)</strong> Verrouillage + versions.</li>
+              <li><strong>FR-043 (S)</strong> Replanification partielle.</li>
+              <li><strong>FR-044 (C)</strong> What-if (sandbox).</li>
+            </ul>
+          </details>
+
+          <details><summary>3.4 Exécution & Dispatch</summary>
+            <ul>
+              <li><strong>FR-060 (M)</strong> Affecter plan à Driver/Vehicle/Carrier et push vers app.</li>
+              <li><strong>FR-061 (M)</strong> États : PLANNED → ASSIGNED → IN_TRANSIT → DELIVERED → CLOSED (+ EXCEPTION/CANCELED).</li>
+              <li><strong>FR-062 (S)</strong> Auto-assign (dispo/proximité/skill).</li>
+            </ul>
+          </details>
+
+          <details><summary>3.5 Suivi & Télémétrie</summary>
+            <ul>
+              <li><strong>FR-080 (M)</strong> GPS 15–60s (app/API transporteurs).</li>
+              <li><strong>FR-081 (M)</strong> Geofencing ARRIVED/DEPARTED.</li>
+              <li><strong>FR-082 (S)</strong> Perte signal + alerte 5 min.</li>
+            </ul>
+          </details>
+
+          <details><summary>3.6 Exceptions</summary>
+            <ul>
+              <li><strong>FR-100 (M)</strong> Types de base + canaux alertes.</li>
+              <li><strong>FR-101 (S)</strong> Workflow complet (ouverture/assignation/résolution).</li>
+              <li><strong>FR-102 (S)</strong> Actions recommandées (replan, réassignation).</li>
+            </ul>
+          </details>
+
+          <details><summary>3.7 POD</summary>
+            <ul>
+              <li><strong>FR-120 (M)</strong> Photos, signature, QR/Barcode, remarques.</li>
+              <li><strong>FR-121 (S)</strong> Reçu PDF.</li>
+            </ul>
+          </details>
+
+          <details><summary>3.8 Pricing & Billing</summary>
+            <ul>
+              <li><strong>FR-140 (S)</strong> Quote instantané via Rate Cards.</li>
+              <li><strong>FR-141 (S)</strong> Rapprochement 3-voies (contrat/tarif/POD).</li>
+              <li><strong>FR-142 (C)</strong> Régularisations & rapports écarts.</li>
+            </ul>
+          </details>
+
+          <details><summary>3.9–3.21 Autres domaines (Portail, Docs, BI, Intégrations, Admin, Multi-tenant, Paramètres, Audit, Alertes, SLA/KPIs, Import/Export, Sandbox, Health)</summary>
+            <div class="hl">
+              Voir le détail complet (FR-160 → FR-380) dans la spécification : Portail client, documents/labels, dashboards & KPIs, APIs & webhooks & EDI, RBAC/MFA, isolation multi-entreprise, i18n, audit & rétention, alertes/notifications, calcul SLA/KPIs, import/export, mode formation, et écran santé système.
+            </div>
+          </details>
+
+          <details open>
+            <summary>Priorités MVP (Résumé)</summary>
+            <p><strong>Must</strong> : FR-001/002/020/021/022/040/041/042/060/061/080/081/100/120/160/180/200/220/260/280/300/340/380</p>
+            <p><strong>Should</strong> : FR-003/023/043/062/082/101/121/140/141/161/170/181/182/201/202/221/240/281/301/320/341</p>
+            <p><strong>Could</strong> : FR-044/142/203/360</p>
+          </details>
+        </section>
+
+        <!-- 4. NFR -->
+        <section class="section" id="nfr">
+          <h2>4) Exigences non fonctionnelles (NFR)</h2>
+          <details open><summary>Disponibilité & Résilience</summary>
+            <ul>
+              <li>SLO 99,9 % (services critiques), RPO ≤ 15 min, RTO ≤ 30 min, multi-AZ, retries/backoff, circuit-breakers.</li>
+              <li>Dégradation gracieuse si routage/ETA indisponible.</li>
+            </ul>
+          </details>
+          <details><summary>Performance</summary>
+            <ul>
+              <li>P95 CRUD : lecture ≤ 300 ms, écriture ≤ 500 ms. Live board ≤ 30 s (refresh) ; nouvel événement ≤ 5 s.</li>
+              <li>GPS E2E ≤ 5 s ; plan 200 expéditions ≤ 2 min ; POD/Label ≤ 2 s (P95).</li>
+            </ul>
+          </details>
+          <details><summary>Scalabilité & Sécurité</summary>
+            <ul>
+              <li>5k→50k/jour ; 1k événements/s ; partitionnement horizontal.</li>
+              <li>OIDC/MFA, RBAC/ABAC, TLS, AES-256, WAF/CSP/HSTS, OWASP ASVS L2.</li>
+            </ul>
+          </details>
+          <details><summary>Privacy & Conformité (RGPD)</summary>
+            <ul>
+              <li>Privacy by Design, DPIA si besoin, minimisation, logs sans PII, rétention : tracking 12–24 mois, POD ≥ 5 ans.</li>
+            </ul>
+          </details>
+          <details><summary>Observabilité & Cohérence</summary>
+            <ul>
+              <li>Métriques/Traces/Logs, SLIs/Alertes par défaut.</li>
+              <li>At-least-once + idempotence ; outbox transactionnelle ; horodatage serveur.</li>
+            </ul>
+          </details>
+          <details><summary>Maintenabilité, Portabilité, Expérience, Offline, Sauvegarde, Qualité API, QA, i18n, Coûts, Légal/SLA, Acceptation</summary>
+            <div class="hl">Standards code & tests, CI/CD, SemVer, K8s/containers, WCAG AA, offline-first mobile, sauvegardes & DR, pagination/erreurs/idempotence, pen-test & conformité, SLO/SLI visibles.</div>
+          </details>
+        </section>
+
+        <!-- 5. Entités principales -->
+        <section class="section" id="entities">
+          <h2>5) Entités principales (aperçu)</h2>
+          <p class="muted">Company/Branch, User/Roles, Party→Customer/Carrier, Location/Zone/Geofence, Fleet (Vehicle/Driver/Assignment), Order/OrderLine, Shipment/Stop/RoutePlan/RouteTask, TrackingEvent, Exception, Document/POD, Pricing (RateCard/Rule/Contract/Quote/Invoice/Reconciliation), Integration (ApiKey/Webhook/EDIBatch), AuditLog.</p>
+          <div class="hl">Chaque entité porte <code>company_id</code> (isolation multi-tenant). Index clés : shipments(status), stops(seq), tracking(ts), GiST (geom), partiel exceptions(open).</div>
+        </section>
+
+        <!-- 6. RBAC Matrix -->
+        <section class="section" id="rbac">
+          <h2>6) Matrice des rôles & autorisations (RBAC)</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Fonctionnalité / Rôle</th>
+                <th>Manager</th><th>Dispatcher</th><th>Driver</th><th>Finance</th><th>CarrierMgr</th><th>Customer</th><th>IT/Int</th><th>BI</th><th>Exec</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Données de référence</td><td>R/W</td><td>R</td><td>–</td><td>R</td><td>R/W (contrats)</td><td>–</td><td>R/W (clés)</td><td>R</td><td>R</td></tr>
+              <tr><td>Commandes/Expéditions</td><td>R</td><td>R/W</td><td>U (statut)</td><td>R</td><td>R</td><td>R (ses expéditions)</td><td>R</td><td>R</td><td>R</td></tr>
+              <tr><td>Planification/Tournées</td><td>A/R</td><td>R/W</td><td>–</td><td>R</td><td>R</td><td>–</td><td>R</td><td>R</td><td>R</td></tr>
+              <tr><td>Suivi temps réel/Exceptions</td><td>R</td><td>R/W</td><td>U</td><td>R</td><td>R</td><td>R (vue)</td><td>R</td><td>R</td><td>R</td></tr>
+              <tr><td>POD & Documents</td><td>R</td><td>R/W</td><td>U (upload)</td><td>R</td><td>R</td><td>R (téléch.)</td><td>R</td><td>R</td><td>R</td></tr>
+              <tr><td>Tarification & Facturation</td><td>R</td><td>–</td><td>–</td><td>R/W</td><td>R (contrats)</td><td>R (propres)</td><td>–</td><td>R</td><td>R</td></tr>
+              <tr><td>Rapports & Tableaux</td><td>R</td><td>R</td><td>–</td><td>R</td><td>R</td><td>R (limité)</td><td>R</td><td>R/W</td><td>R</td></tr>
+            </tbody>
+          </table>
+          <p class="note"><strong>Légende</strong> : R = Lecture, R/W = Lecture & Écriture, U = Mise à jour statuts/POD, A/R = Validation & Lecture, – = Pas d’autorisation.</p>
+        </section>
+
+        <!-- 7. Scénarios (journée type) -->
+        <section class="section" id="scenarios">
+          <h2>7) “Journée type” (Scénarios courts)</h2>
+          <details open><summary>A. Dispatcheur</summary>
+            <ol>
+              <li>Importer commandes du jour → lancer planification (fusion, itinéraires, contraintes).</li>
+              <li>Vérifier plan sur carte → assigner chauffeurs.</li>
+              <li>Suivre tracking live + alertes → gérer exceptions (replan partielle).</li>
+              <li>Fin de tournée : vérifier POD → transmettre clôture à finance.</li>
+            </ol>
+          </details>
+          <details><summary>B. Chauffeur</summary>
+            <ol>
+              <li>Ouvrir tournée du jour → démarrer trajet.</li>
+              <li>Mettre à jour ARRIVED/DEPARTED par stop, uploader POD (signature/photo).</li>
+              <li>Retard/panne : envoyer exception, recevoir nouvel itinéraire.</li>
+              <li>Clôturer tournée et confirmer.</li>
+            </ol>
+          </details>
+          <p class="note"><strong>Priorités MVP</strong> : Dispatcher, Driver, Logistics Manager, Finance, Customer (vue). Phase 2 : Carrier Manager, BI.</p>
+        </section>
+
+        <!-- 8. APIs principales -->
+        <section class="section" id="apis">
+          <h2>8) APIs principales</h2>
+
+          <details open><summary>Principes communs</summary>
+            <ul>
+              <li>Version : <code>/api/v1</code>, JSON UTF-8, dates RFC-3339 UTC, Bearer JWT (OIDC), <code>X-Company-Id</code>.</li>
+              <li>Idempotence via <code>Idempotency-Key</code>, traçabilité <code>X-Request-Id</code>, ETag/If-Match.</li>
+              <li>Pagination cursors : <code>?limit=50&amp;cursor=…</code>.</li>
+            </ul>
+            <pre class="hl"><code>{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "Time window end must be after start.",
+    "details": [{"field":"tw_end","issue":"after_tw_start"}],
+    "trace_id": "req_01H..."
+  }
+}</code></pre>
+          </details>
+
+          <details><summary>Endpoints — Identity & Accès</summary>
+            <table>
+              <thead><tr><th>Méthode</th><th>Chemin</th><th>But</th><th>Scope</th></tr></thead>
+              <tbody>
+                <tr><td>GET</td><td>/api/v1/me</td><td>Profil & rôles</td><td>profile.read</td></tr>
+                <tr><td>GET/POST</td><td>/api/v1/apikeys</td><td>Clés d’intégration</td><td>keys.read/write</td></tr>
+                <tr><td>POST</td><td>/api/v1/apikeys/{id}/rotate</td><td>Rotation secret</td><td>keys.write</td></tr>
+              </tbody>
+            </table>
+          </details>
+
+          <details><summary>Endpoints — Master Data (Parties / Fleet / Geo)</summary>
+            <table>
+              <thead><tr><th>Méthode</th><th>Chemin</th><th>But</th><th>Scope</th></tr></thead>
+              <tbody>
+                <tr><td>GET/POST</td><td>/api/v1/customers</td><td>Clients</td><td>parties.read/write</td></tr>
+                <tr><td>GET/POST</td><td>/api/v1/carriers</td><td>Transporteurs</td><td>parties.read/write</td></tr>
+                <tr><td>GET/POST</td><td>/api/v1/vehicles</td><td>Véhicules</td><td>fleet.read/write</td></tr>
+                <tr><td>GET/POST</td><td>/api/v1/drivers</td><td>Conducteurs</td><td>fleet.read/write</td></tr>
+                <tr><td>GET/POST</td><td>/api/v1/locations</td><td>Localisations</td><td>geo.read/write</td></tr>
+                <tr><td>GET/POST</td><td>/api/v1/zones</td><td>Zones</td><td>geo.read/write</td></tr>
+              </tbody>
+            </table>
+          </details>
+
+          <details><summary>Endpoints — Orders</summary>
+            <table>
+              <thead><tr><th>Méthode</th><th>Chemin</th><th>But</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>POST</td><td>/api/v1/orders</td><td>Créer</td><td>Idempotency-Key</td></tr>
+                <tr><td>GET</td><td>/api/v1/orders/{id}</td><td>Détails</td><td>—</td></tr>
+                <tr><td>GET</td><td>/api/v1/orders</td><td>Recherche</td><td>Filtres statut/client/date</td></tr>
+                <tr><td>POST</td><td>/api/v1/orders:bulk</td><td>Import en lot</td><td>≤ 1000</td></tr>
+                <tr><td>POST</td><td>/api/v1/orders/{id}:validate</td><td>Validation</td><td>Erreurs détaillées</td></tr>
+                <tr><td>POST</td><td>/api/v1/orders/{id}:ready-to-plan</td><td>Promotion</td><td>Publie l’événement</td></tr>
+              </tbody>
+            </table>
+          </details>
+
+          <details><summary>Endpoints — Planning</summary>
+            <table>
+              <thead><tr><th>Méthode</th><th>Chemin</th><th>But</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>POST</td><td>/api/v1/planning/route-plans</td><td>Générer plan</td><td>Contraintes</td></tr>
+                <tr><td>GET</td><td>/api/v1/route-plans/{id}</td><td>Détails</td><td>tasks/metrics</td></tr>
+                <tr><td>POST</td><td>/api/v1/planning/replan</td><td>Replan partielle</td><td>Sous-ensemble</td></tr>
+                <tr><td>POST</td><td>/api/v1/planning/simulate</td><td>What-if</td><td>Sandbox</td></tr>
+              </tbody>
+            </table>
+          </details>
+
+          <details><summary>Endpoints — Execution/Dispatch</summary>
+            <table>
+              <thead><tr><th>Méthode</th><th>Chemin</th><th>But</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>GET</td><td>/api/v1/shipments</td><td>Liste</td><td>Filtres</td></tr>
+                <tr><td>GET</td><td>/api/v1/shipments/{id}</td><td>Détails</td><td>Stops résumé</td></tr>
+                <tr><td>POST</td><td>/api/v1/dispatch/assign</td><td>Assigner</td><td>Vérif dispo</td></tr>
+                <tr><td>POST</td><td>/api/v1/shipments/{id}/status</td><td>Transition</td><td>Machine à états</td></tr>
+                <tr><td>GET</td><td>/api/v1/shipments/{id}/timeline</td><td>Timeline</td><td>Exécution/Tracking/Docs</td></tr>
+              </tbody>
+            </table>
+          </details>
+
+          <details><summary>Endpoints — Tracking, Geo, Docs, Pricing/Billing, Integration</summary>
+            <p class="muted">Inclut ingestion GPS (batch + heartbeat), route/matrix/eta, uploads/documents, quote/rate-cards/invoices, webhooks/EDI. Voir la spécification pour la table complète.</p>
+          </details>
+        </section>
+
+        <!-- 9. Cas limites & Traçabilité -->
+        <section class="section" id="edge">
+          <h2>9) Cas limites & Traçabilité</h2>
+          <details open><summary>Cas limites (Edge Cases)</summary>
+            <ul>
+              <li>Adresse non géocodable → coordonnées manuelles + avertissement.</li>
+              <li>GPS hors ordre → tri par temps + dé-duplication.</li>
+              <li>Livraison partielle/refusée → POD fragmenté + motif.</li>
+              <li>Changement véhicule en tournée → nouveau plan + ETA recalculé.</li>
+              <li>Offline conducteur → stockage local + synchro tardive horodatée.</li>
+              <li>Conflit TW insoluble → “non planifiable” avec raisons.</li>
+            </ul>
+          </details>
+          <details><summary>Traçabilité vers les Personas</summary>
+            <div class="hl">Dispatcher : FR-020/040/060/080/100/180/300/380 — Driver : FR-060/080/120 + EC-5 — Manager/Exec : FR-181/320/280 — Finance : FR-140/141/182/341 — Customer : FR-160/121 — IT/Int : FR-200/201/202/380 — CarrierMgr : FR-003/170/181</div>
+          </details>
+        </section>
+
+        <!-- 10. Acceptation & MVP -->
+        <section class="section" id="accept">
+          <h2>10) Critères d’acceptation & MVP</h2>
+          <p class="note">SLO/SLI visibles en pré-prod & prod, tests de charge conformes (§4.2), runbooks/playbooks, conformité sécurité & RGPD attestée, UAT E2E validés (de la commande à la clôture).</p>
+        </section>
+
+      </main>
+    </div>
+
+    <footer class="container">
+      © <span id="year"></span> TMS Docs — Cahier des charges.
+    </footer>
+  </div>
+
+  <script>
+    // Navbar mobile
+    const btn = document.querySelector('.nav-toggle');
+    const list = document.querySelector('.nav-links');
+    if(btn && list){
+      btn.addEventListener('click', ()=>{
+        const open = list.classList.toggle('show');
+        btn.setAttribute('aria-expanded', open?'true':'false');
+      });
+    }
+
+    // Dernière mise à jour & année
+    document.getElementById('lu').textContent = new Date().toLocaleString();
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // TOC auto
+    const toc = document.getElementById('tocLinks');
+    const sections = Array.from(document.querySelectorAll('main .section'));
+    const links = sections.map(sec=>{
+      const a = document.createElement('a');
+      a.textContent = sec.querySelector('h2').textContent;
+      a.href = '#'+sec.id;
+      toc.appendChild(a);
+      return a;
+    });
+
+    // Active section highlight
+    const obs = new IntersectionObserver(entries=>{
+      entries.forEach(e=>{
+        if(e.isIntersecting){
+          links.forEach(a=>a.classList.toggle('active', a.getAttribute('href')==='#'+e.target.id));
+        }
+      });
+    },{rootMargin:'-40% 0px -50% 0px',threshold:0});
+    sections.forEach(s=>obs.observe(s));
+
+    // Expand/Collapse all
+    document.getElementById('expandAll').onclick=()=>document.querySelectorAll('details').forEach(d=>d.open=true);
+    document.getElementById('collapseAll').onclick=()=>document.querySelectorAll('details').forEach(d=>d.open=false);
+
+    // Search filter
+    const q = document.getElementById('q');
+    q.addEventListener('input', ()=>{
+      const term = (q.value||'').toLowerCase().trim();
+      sections.forEach(sec=>{
+        const txt = sec.innerText.toLowerCase();
+        sec.style.display = term ? (txt.includes(term)?'':'none') : '';
+      });
+    });
+  </script>
+</body>
+</html>
